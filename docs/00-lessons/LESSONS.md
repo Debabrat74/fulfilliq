@@ -162,3 +162,22 @@ after.
 ---
 
 *(Log continues as the project moves through Phase 2 — Architecture.)*
+
+### A10. CI vs. CD — two different questions, often the same tool
+**Concept:** A typical engineering workflow: a **feature branch** isolates one unit of work;
+a **Pull Request** proposes merging it back and triggers both human review and automated
+checks; **CI** ("the harness") automatically builds and tests the change on every PR,
+blocking the merge if anything's red — it answers *"is this change safe to merge?"*; once
+merged, code often lands on a **release branch** (a stabilization snapshot, bug-fixes-only,
+cut periodically from main so feature work can continue in parallel); **CD**, commonly run
+via GitHub Actions triggered by a merge or tag, builds the deployable artifact and rolls it
+out to staging/production — it answers a different question, *"how does a merged change
+actually get live?"* Same underlying tooling (GitHub Actions) can power both stages, but
+they trigger on different events and gate different things.
+**Why it matters:** "walk me through your team's CI/CD pipeline" is a near-universal
+technical-PM interview question. Being able to name *which stage gates on what* (tests vs.
+deployment) and *why a release branch exists* (parallel stabilization vs. ongoing feature
+work) signals real fluency, not just buzzword recall.
+**Where this applies here:** Phase 4 will build a deliberately small version of this exact
+flow — feature branch → PR → CI tests → merge → GitHub Actions deploy to the Hostinger VPS
+— so the lesson is rehearsed hands-on, not just described.
