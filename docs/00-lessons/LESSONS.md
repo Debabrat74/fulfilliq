@@ -201,3 +201,27 @@ skipping Helm/Kubernetes/Harness entirely.
 signals better engineering judgment. The stronger answer is explaining *why* a given scale
 justifies (or doesn't justify) a given tool — matching the solution to the constraint,
 not to what's trendiest.
+
+### A11. Diagrams as code
+**Concept:** Instead of drawing a diagram by hand in a tool like Visio or draw.io and saving
+a binary image, Mermaid describes a diagram as plain text (nodes, arrows, labels) in a
+`.mmd` file. That text is the actual source of truth — editable, diffable in git like any
+other code change, and reviewable in a PR the same way a code change would be. The diagram
+*image* is then a generated artifact, not something hand-maintained:
+- **`.mmd`** — the source. Edited directly, or interactively at mermaid.live for instant
+  visual feedback without installing anything.
+- **`.svg` / `.png`** — rendered output, regenerated from the source whenever it changes
+  (we used the `mmdc` command-line tool for this). Never hand-edited.
+- **`.md`** — the actual document a person reads; embeds the Mermaid source inside a code
+  block so GitHub renders the diagram natively right there on the page, plus the prose
+  explaining how to read it.
+**Why it matters:** a binary diagram image (a PNG you dragged out of draw.io) has no
+meaningful diff — git just sees "the image changed," with no way to review *what* changed
+or why. A text-based diagram source has a real diff, just like code, which is exactly the
+property that makes "diagrams reviewed in a PR, same as code" possible at all. Being able to
+explain *why* a team keeps architecture diagrams as versioned text instead of static images
+pasted into a wiki is a concrete, demonstrable piece of engineering-process maturity.
+**Where it showed up here:** both Phase 2 diagrams (`customer-workflow` and
+`system-integrations`) follow exactly this split — source, rendered image, and documentation
+as three separate files with three separate jobs, rather than one flat picture with no
+editable history behind it.
