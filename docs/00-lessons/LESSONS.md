@@ -163,21 +163,41 @@ after.
 
 *(Log continues as the project moves through Phase 2 — Architecture.)*
 
-### A10. CI vs. CD — two different questions, often the same tool
+### A10. CI vs. CD — two different tools, two different questions (corrected)
 **Concept:** A typical engineering workflow: a **feature branch** isolates one unit of work;
-a **Pull Request** proposes merging it back and triggers both human review and automated
-checks; **CI** ("the harness") automatically builds and tests the change on every PR,
-blocking the merge if anything's red — it answers *"is this change safe to merge?"*; once
-merged, code often lands on a **release branch** (a stabilization snapshot, bug-fixes-only,
-cut periodically from main so feature work can continue in parallel); **CD**, commonly run
-via GitHub Actions triggered by a merge or tag, builds the deployable artifact and rolls it
-out to staging/production — it answers a different question, *"how does a merged change
-actually get live?"* Same underlying tooling (GitHub Actions) can power both stages, but
-they trigger on different events and gate different things.
+a **Pull Request** proposes merging it back and triggers human review plus automated
+checks; **GitHub Actions runs CI** on every PR — builds and tests the change, blocking the
+merge if anything's red — answering *"is this change safe to merge?"*. Once merged, code
+lands on a **release branch** (a stabilization snapshot, bug-fixes-only, cut periodically
+from main so feature work continues in parallel elsewhere). **Harness** — a dedicated CD
+platform (not a generic "test harness," an actual product, harness.io) — then takes over
+deployment: it answers *"how does a merged change actually get live?"*, reading **Helm
+charts** to know how to roll the app out.
+**Correction from the first draft of this entry:** originally guessed "harness" meant a
+generic CI test-runner. Corrected per direct info: GitHub Actions = CI, Harness = CD,
+driven by Helm charts. Leaving the wrong version struck through below rather than deleting
+it — in a real engineering log, catching and correcting your own misunderstanding on the
+record is more credible than a quietly-perfect first draft.
 **Why it matters:** "walk me through your team's CI/CD pipeline" is a near-universal
-technical-PM interview question. Being able to name *which stage gates on what* (tests vs.
-deployment) and *why a release branch exists* (parallel stabilization vs. ongoing feature
-work) signals real fluency, not just buzzword recall.
-**Where this applies here:** Phase 4 will build a deliberately small version of this exact
-flow — feature branch → PR → CI tests → merge → GitHub Actions deploy to the Hostinger VPS
-— so the lesson is rehearsed hands-on, not just described.
+technical-PM interview question. Naming the *actual tools* at each stage (not just the
+concepts) and knowing what Helm charts are *for* signals you've actually worked next to
+this stack, not just read about it.
+**Where this applies here:** Phase 4 will build a deliberately smaller version of this
+shape — feature branch → PR → GitHub Actions (CI) → merge → a simple GitHub Actions deploy
+step to the Hostinger VPS — *not* Kubernetes/Helm/Harness, since a single-VPS docker-compose
+deployment doesn't need a Kubernetes-oriented CD platform. That's a deliberate scope
+decision, not a gap: see B10 below for why.
+
+
+### B10. Match your deployment tooling to your actual scale — don't cargo-cult the enterprise stack
+**Concept:** Kroger's real stack (GitHub Actions for CI, Harness for CD, Helm charts
+targeting a Kubernetes cluster) exists because Kroger runs many services at a scale where
+Kubernetes' orchestration (self-healing, auto-scaling, canary/blue-green rollouts across a
+fleet of nodes) earns its complexity. This project deploys to a single 1-vCPU/4GB VPS —
+Kubernetes there would be pure overhead with nothing to orchestrate. The deliberate choice
+here is GitHub Actions doing both CI *and* a simple CD step (SSH + docker-compose up),
+skipping Helm/Kubernetes/Harness entirely.
+**Why it matters:** a common interview trap is assuming "bigger/more well-known tool" always
+signals better engineering judgment. The stronger answer is explaining *why* a given scale
+justifies (or doesn't justify) a given tool — matching the solution to the constraint,
+not to what's trendiest.
