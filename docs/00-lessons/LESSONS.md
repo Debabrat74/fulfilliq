@@ -1,0 +1,164 @@
+# FulfillIQ — Lessons Log (Tech/AI PM Interview Prep)
+
+A running record of concepts worth being fluent in for FAANG-style Technical/AI PM
+interviews, each tied to a real decision made on this project rather than studied in the
+abstract. Organized in two tracks: **Engineering Literacy** (so you can credibly talk with
+engineers and not be talked over) and **Product Judgment** (the trade-off calls a PM is
+actually evaluated on). New entries get appended as we go — don't reorder past entries,
+since the dated sequence is itself evidence of a real working process.
+
+---
+
+## Track A — Engineering Literacy
+
+### A1. Git vs. GitHub
+**Concept:** Git is the local version-control tool (tracks changes, works offline, no
+account needed). GitHub is one of several companies that *hosts* Git repositories in the
+cloud and adds collaboration features (PRs, issues, Actions) on top. Git existed years
+before GitHub; GitLab/Bitbucket are competitors doing the same hosting job.
+**Why it matters in an interview:** PMs get asked to reason about engineering workflows
+(code review process, release cadence, CI/CD) — conflating "the tool" with "the hosting
+platform" is a quick tell of surface-level fluency.
+**Where it showed up here:** Set up a real local repo, then separately reasoned about
+when/how to push it to GitHub for the public portfolio link.
+
+### A2. Kernel, basics
+**Concept:** The kernel is the core of an OS — the layer that talks to hardware (CPU,
+memory, disk) and arbitrates who gets to use it. Every other program depends on it but
+never touches it directly.
+**Why it matters:** Explains *why* Docker can't "just run" on Windows — Docker's isolation
+tricks are built on Linux kernel features specifically.
+
+### A3. WSL2 and Docker Desktop
+**Concept:** WSL2 ("Windows Subsystem for Linux v2") runs a real, lightweight Linux kernel
+inside Windows. Docker Desktop on Windows uses WSL2 as its engine room (a dedicated
+`docker-desktop` WSL distro) instead of a heavyweight full VM (the old Hyper-V approach),
+because Docker fundamentally needs a Linux kernel to do its isolation work.
+**Where it showed up here:** Diagnosed a `wsl --install` error by realizing WSL was already
+present (`wsl --list --verbose` showed an existing `Ubuntu` distro plus a `docker-desktop`
+distro, proof Docker Desktop had already been installed once).
+
+### A4. Python installation = a runtime environment
+**Concept:** Source code is inert text until something executes it. Installing Python
+installs the *interpreter* — the runtime that actually reads and runs `.py` files — plus
+`pip` (package manager) and a standard library.
+**Why it matters:** PMs are expected to understand build vs. run distinctions well enough
+to reason about deploy pipelines, not just say "ship the code."
+
+### A5. pip
+**Concept:** Python's package manager — installs pre-built libraries (FastAPI, the
+Anthropic SDK, etc.) so you don't write everything from scratch. `requirements.txt` is the
+shopping list; `pip install -r requirements.txt` installs it all in one command. Same role
+as `npm` (JavaScript) or `apt` (Ubuntu system packages).
+
+### A6. VPS (Virtual Private Server)
+**Concept:** A hosting company partitions one physical machine into multiple isolated,
+independently-rooted servers. Sits between shared hosting (cheap, heavily restricted, no
+root/Docker) and a dedicated server (a whole physical machine, costly, unnecessary here).
+**Where it showed up here:** Evaluated a real Hostinger KVM1 VPS (1 vCPU / 4GB RAM / Ubuntu
+24.04, already running n8n) as the Phase 4 deployment target — including the realistic
+constraint that an existing workload (n8n) was already sharing that box's limited resources.
+
+### A7. SSH
+**Concept:** Secure Shell — remotely logging into and controlling another machine over an
+encrypted connection, as if sitting in front of it. The mechanism that makes "deploying to
+a server" possible at all.
+**Security practice flagged in the moment:** never paste a server's root password or SSH
+private key into a chat session — when the time comes, run the connection command yourself
+in your own terminal.
+
+### A8. Docker locally vs. on the VPS — dev/prod parity
+**Concept:** Even with a real deployment target already available, you still want Docker
+*locally* — it's your safe sandbox to build and test the exact same container setup before
+shipping the same image to production. Skipping local Docker and editing live on a shared
+VPS (one that's also running another real workload) is a bad habit, not a shortcut.
+**Product framing:** this is literally "build once, run anywhere" — the core promise of
+containerization — practiced, not just defined.
+
+### A9. File-mode noise on a Windows-mounted git repo
+**Concept:** Extracting files onto a Windows-hosted filesystem (even under WSL) can flip
+Unix permission bits (644 → 755) without changing any actual content. `git status` will
+report every file as "modified" with a `git diff --stat` showing 0 insertions/deletions —
+the tell that it's a mode-only artifact, not a real change. Fix: `git config core.fileMode
+false` for that repo, so git stops tracking permission bits it can't reliably preserve
+across the Windows/Linux boundary.
+**Why it matters:** a small, concrete example of a cross-platform engineering gotcha that's
+easy to misdiagnose as "something broke" when nothing actually did.
+
+---
+
+## Track B — Product Judgment
+
+### B1. A problem statement needs a "who feels the pain," not just a "what's broken"
+**Concept:** "Customers get frustrated with bad substitutions" is an observation. A usable
+problem statement names the mechanism (finite support bandwidth → wait times → inconsistent
+resolution) and the cost (trust erosion + support cost), because that's what justifies
+*why this is worth building* rather than just *what it does*.
+
+### B2. "Visibility" is not a requirement until you say visibility into *what*
+**Concept:** The first draft of the Trust & Safety persona's need was "a dashboard to see
+what the agent is doing." That's not actually buildable — it hides an unstated dependency:
+*an algorithm that decides what's worth surfacing.* Spotting this before engineering
+discovers it the hard way is a concrete, demonstrable example of product judgment, not just
+a nice idea.
+**Resulting design:** a per-claim corroboration check (does the claim match a real event
+already in the order's data?) plus cross-claim pattern signals (frequency, cumulative
+dollar value, repeated item-category claims, account clustering) — named as the actual
+algorithm Trust & Safety's visibility depends on.
+
+### B3. Don't trust the claim — trust the data
+**Concept:** The agent doesn't resolve a complaint because the customer said so; it
+requires the claim to be corroborated by an independent signal already present in the
+order's cross-channel event timeline. This single design rule is what keeps "fast
+resolution" from becoming "easy to game" — the same tension a real system (e.g., the
+Chipotle AI agent that issued a free-meal credit) has to solve, whether or not it's visible
+to the end user.
+
+### B4. Explicit autonomy tiers, set by financial reversibility
+**Concept:** Not all remediations carry the same risk, so they shouldn't carry the same
+autonomy:
+- **Loyalty points** — internal ledger, fully reversible → fully autonomous within caps.
+- **Store credit** — internal, reversible → fully autonomous within caps.
+- **Refund** — real money through a real (test-mode) payment gateway, not easily reversible
+  → agent recommends, human-gated above a cap.
+**Why it matters:** "how much autonomy should the AI have" is close to the single most
+common question in an AI PM interview. Answering it with a reasoned, risk-tiered design
+beats a vague "we'll have a human review it sometimes."
+
+### B5. Scope a V1 that is explainable, name the V2 you're deferring
+**Concept:** V1 uses deterministic, auditable rules (a 90-day claim-frequency cap grounded
+in Kroger's real existing policy window, a dollar cap, the corroboration check) instead of
+a machine-learning fraud model. The ML-based anomaly scoring is explicitly named as V2 /
+future work in the PRD — not quietly dropped, not pretended-away. Stating the limits of
+your own V1 is a credibility signal, not a weakness.
+
+### B6. Ground design parameters in real business rules when you have them
+**Concept:** The 90-day lookback for claim frequency isn't an invented number — it's
+Kroger's actual existing policy window. Reusing a real constraint you know, and saying so
+explicitly, reads as authentic domain expertise rather than a generic made-up demo.
+
+### B7. Metrics need an honest measurement plan, not just a name
+**Concept:** "Time-to-resolution vs. today's baseline" sounds like one metric; it's
+actually two numbers (today's wait+handle time vs. the agent's resolution time) and a
+comparison — and this project has no access to Kroger's real baseline numbers. The PRD
+states the baseline comparison as a clearly labeled **assumption**, and separates out what
+*is* honestly measurable from the demo itself (the agent's own resolution time, split by
+auto-resolved vs. escalated). Claiming a precise improvement percentage you can't actually
+back up is the kind of thing that gets dismantled in a rigorous interview loop.
+
+### B8. Decide what NOT to measure, and say why
+**Concept:** Customer satisfaction (CSAT) was deliberately left out of the headline demo
+metrics — not because it's unimportant, but because it isn't honestly measurable without
+real users. Naming it as "a real-production metric, not a demo metric" is more credible
+than quietly measuring something you can't actually produce.
+
+### B9. A portfolio decision can itself be a privacy/security judgment call
+**Concept:** Before the first git commit, paused to flag that a public GitHub repo
+permanently exposes whatever email is attached to its commits — and offered GitHub's
+private "noreply" email alternative as an option. Small, but it's the same instinct a real
+PM needs for anything touching user data: notice the exposure before it's shipped, not
+after.
+
+---
+
+*(Log continues as the project moves through Phase 2 — Architecture.)*
