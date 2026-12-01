@@ -1,0 +1,25 @@
+flowchart TB
+    fulfillment[["Fulfillment Channel Systems<br/>BOPIS / Ship-from-DC<br/>Ship-from-Store / 3P Delivery"]]
+    fulfilliq["FulfillIQ<br/>Resolution Agent"]
+    claudeapi[["Claude / Anthropic API"]]
+    stripe[["Stripe<br/>test mode"]]
+    loyalty[["Loyalty / Rewards Platform<br/>simulated"]]
+
+    fulfillment ==>|"order & fulfillment events<br/>(continuous feed)"| fulfilliq
+
+    fulfilliq -->|"1. complaint + order context"| claudeapi
+    claudeapi -->|"2. classification + corroboration reasoning"| fulfilliq
+
+    fulfilliq -->|"3a. refund request"| stripe
+    stripe -->|"4a. refund confirmation (webhook)"| fulfilliq
+
+    fulfilliq -->|"3b. points credit request"| loyalty
+    loyalty -->|"4b. credit confirmation"| fulfilliq
+
+    classDef core fill:#e6f4ea,stroke:#2e7d4f,stroke-width:3px,color:#0d3321,font-weight:bold,font-size:18px;
+    classDef system fill:#fef6e0,stroke:#c98a1b,stroke-width:2px,color:#4c3a0e,font-size:17px;
+
+    class fulfilliq core;
+    class fulfillment,claudeapi,stripe,loyalty system;
+
+    linkStyle 0 stroke:#2e7d4f,stroke-width:4px;
