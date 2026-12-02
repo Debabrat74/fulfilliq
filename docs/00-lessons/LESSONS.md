@@ -264,3 +264,21 @@ over-engineering prematurely or quietly leaving the simplification unstated.
 **Where it showed up here:** `docs/02-architecture/data-model.md`'s `PolicyConfig` section,
 and the PRD's V1 scope table, both now cite this rule by its real numbers instead of a
 placeholder threshold.
+
+### B13. Asking for an identifier is fine; acting on one unchecked is not (self-correction)
+**Concept:** Real-world correction to the previous entry's instinct: a logged-in customer
+being asked for their order number (as a real app's support chat does) is normal, helpful
+UX, not a security flaw — the earlier answer conflated "the agent asks for an identifier"
+with "the agent trusts an identifier as proof of identity," which are different things. The
+actual guardrail is narrower and more useful: identity comes from the authenticated session,
+full stop; a customer-supplied order ID is just a convenient lookup/disambiguation key, and
+before acting on it the backend must verify it actually belongs to that authenticated
+customer (`Order.customer_id` matches the session) — not simply trust whatever ID was typed.
+A loyalty/membership ID may additionally be asked for a different reason entirely: it may
+be the literal key the external Loyalty Platform indexes by, separate from FulfillIQ's own
+customer_id.
+**Why it matters:** this is a sharper, more defensible version of "don't trust the claim,
+trust the data," now applied to identity instead of just complaint content. It also models
+good intellectual honesty for an interview setting — correcting your own prior answer when
+new evidence (a real, lived example) contradicts it, rather than defending the first
+instinct.
