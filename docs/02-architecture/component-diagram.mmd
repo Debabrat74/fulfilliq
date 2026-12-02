@@ -1,0 +1,33 @@
+flowchart LR
+    api["API Layer<br/>chat intake + dashboard serving"]
+    aggregation["Order Aggregation<br/>Service"]
+    interpreter["Claim Interpreter<br/>Claude-backed NLU"]
+    policy["Policy Engine<br/>deterministic rules"]
+    executor["Remediation Executor"]
+    db[("Database")]
+    dashboard["Ops / Trust & Safety<br/>Dashboard"]
+
+    api ==>|"1. complaint text"| interpreter
+    interpreter ==>|"3. structured claim(s)<br/>+ match confidence"| policy
+    policy ==>|"5. approved remediation<br/>+ amount"| executor
+    executor ==>|"6. result"| api
+    policy -.->|"5b. escalate + context<br/>if not approved"| api
+
+    aggregation -->|"writes order<br/>& event data"| db
+    db -->|"2. order timeline"| interpreter
+    db -->|"4. claim history<br/>(frequency / $ caps)"| policy
+    executor -->|"writes resolution<br/>+ audit entry"| db
+    db -->|"reads metrics<br/>+ audit log"| dashboard
+
+    classDef io fill:#e8f0fe,stroke:#4472ca,stroke-width:2px,color:#1a2b4c,font-size:16px;
+    classDef ai fill:#f3e8fd,stroke:#7c4dbf,stroke-width:3px,color:#3a235c,font-size:17px,font-weight:bold;
+    classDef det fill:#fef6e0,stroke:#c98a1b,stroke-width:2px,color:#4c3a0e,font-size:16px;
+    classDef data fill:#eceff1,stroke:#546e7a,stroke-width:2px,color:#263238,font-size:16px;
+
+    class api,dashboard io;
+    class interpreter ai;
+    class aggregation,policy,executor det;
+    class db data;
+
+    linkStyle 0 stroke:#7c4dbf,stroke-width:4px;
+    linkStyle 1 stroke:#7c4dbf,stroke-width:4px;
