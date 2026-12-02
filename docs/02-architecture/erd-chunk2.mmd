@@ -1,0 +1,36 @@
+erDiagram
+    COMPLAINT ||--o{ CLAIM : "decomposes into"
+    CLAIM ||--o| RESOLUTION : "resolves to"
+
+    COMPLAINT {
+        string id PK "cmp_&lt;12 hex chars&gt;"
+        string order_id FK "references ORDER.id"
+        string customer_id FK "references CUSTOMER.id (denormalized)"
+        text raw_text
+        datetime submitted_at "start the clock"
+        string status "PENDING / AUTO_RESOLVED / ESCALATED / HUMAN_RESOLVED"
+        string resolved_by "AGENT / HUMAN, null until resolved"
+        datetime resolved_at "stop the clock"
+    }
+    CLAIM {
+        string id PK "clm_&lt;12 hex chars&gt;"
+        string complaint_id FK "references COMPLAINT.id"
+        string item_sku
+        string issue_type "DAMAGED / SPOILED / WRONG_ITEM / MISSING_ITEM / BAD_SUBSTITUTION / DUPLICATE"
+        string matched_event_id FK "references ORDER_EVENT.id, nullable"
+        float match_confidence "from Claim Interpreter, nullable"
+        boolean corroborated "Policy Engine's deterministic yes/no"
+    }
+    RESOLUTION {
+        string id PK "res_&lt;12 hex chars&gt;"
+        string claim_id FK "references CLAIM.id"
+        string remediation_type "LOYALTY_POINTS / STORE_CREDIT / REFUND"
+        decimal amount
+        string autonomy_tier "AUTO / CAPPED_AUTO / HUMAN_GATED"
+        string status "AUTO_APPROVED / PENDING_HUMAN_APPROVAL / APPROVED_BY_HUMAN / REJECTED / COMPLETED / FAILED"
+        string approved_by FK "references USER.id, nullable"
+        boolean flagged_false_positive "set during Trust and Safety audit"
+        string flagged_by FK "references USER.id, nullable"
+        datetime created_at
+        datetime completed_at "actual stop-the-clock timestamp"
+    }

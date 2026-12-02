@@ -1,0 +1,58 @@
+erDiagram
+    USER ||--o{ POLICY_CONFIG : "updates"
+    USER ||--o{ AUDIT_LOG_ENTRY : "performs (when actor_type = HUMAN_USER)"
+
+    USER {
+        string id PK "usr_&lt;12 hex chars&gt;"
+        string email
+        string role "CS_AGENT / TRUST_SAFETY / ADMIN"
+        string auth_ref "hashed password or SSO reference"
+        datetime created_at
+    }
+    STORE_CREDIT_REDEMPTION {
+        string id PK "scr_&lt;12 hex chars&gt;"
+        string resolution_id FK "references RESOLUTION.id"
+        string code "signed, single-use redemption code"
+        string qr_data
+        datetime expires_at
+        datetime redeemed_at "nullable"
+    }
+    REFUND_REQUEST {
+        string id PK "rfd_&lt;12 hex chars&gt;"
+        string resolution_id FK "references RESOLUTION.id"
+        string stripe_payment_intent_id
+        string stripe_refund_id "nullable until confirmed"
+        string idempotency_key
+        string status "PENDING / CONFIRMED / FAILED"
+        datetime requested_at
+        datetime confirmed_at "nullable"
+    }
+    LOYALTY_CREDIT_LOG {
+        string id PK "loy_&lt;12 hex chars&gt;"
+        string resolution_id FK "references RESOLUTION.id"
+        int points_requested
+        string external_confirmation_id "nullable until confirmed"
+        datetime requested_at
+        datetime confirmed_at "nullable"
+    }
+    AUDIT_LOG_ENTRY {
+        string id PK "aud_&lt;12 hex chars&gt;"
+        string entity_type "e.g. Resolution, PolicyConfig (polymorphic)"
+        string entity_id "id of the referenced row"
+        string actor_type "AI_AGENT / POLICY_ENGINE / HUMAN_USER / SYSTEM"
+        string actor_id FK "references USER.id, nullable"
+        string action "e.g. AUTO_APPROVED, ESCALATED, FLAGGED_FALSE_POSITIVE"
+        text reasoning "why this decision was made"
+        json before_state "nullable, for config changes"
+        json after_state "nullable, for config changes"
+        string related_customer_id FK "references CUSTOMER.id, denormalized"
+        string related_order_id FK "references ORDER.id, denormalized"
+        datetime occurred_at
+    }
+    POLICY_CONFIG {
+        string id PK "cfg_&lt;12 hex chars&gt;"
+        string key "e.g. refund_auto_max_count_90d=6, refund_auto_max_amount_90d=300 (shared by all 3 remediation types in V1)"
+        string value
+        string updated_by FK "references USER.id"
+        datetime updated_at
+    }

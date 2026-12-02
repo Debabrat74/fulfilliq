@@ -1,0 +1,30 @@
+erDiagram
+    CUSTOMER ||--o{ ORDER : places
+    ORDER ||--o{ ORDER_EVENT : "generates"
+
+    CUSTOMER {
+        string id PK "cust_&lt;12 hex chars&gt;"
+        string loyalty_membership_id
+        string email
+        datetime created_at
+    }
+    ORDER {
+        string id PK "ord_&lt;12 hex chars&gt;"
+        string order_number
+        string customer_id FK "references CUSTOMER.id"
+        string channel "BOPIS / SHIP_FROM_DC / SHIP_FROM_STORE / THIRD_PARTY_DELIVERY"
+        string status
+        datetime promised_at
+        decimal total_amount
+        datetime created_at
+        datetime updated_at
+    }
+    ORDER_EVENT {
+        string id PK "evt_&lt;12 hex chars&gt;"
+        string order_id FK "references ORDER.id"
+        string event_type "e.g. SUBSTITUTED, SHORT_PICKED, DAMAGED_AT_PICK, DELIVERED, COLD_CHAIN_BREACH"
+        string item_sku
+        json event_payload
+        datetime occurred_at
+        string source_system
+    }

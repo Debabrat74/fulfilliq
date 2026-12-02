@@ -60,26 +60,50 @@ mechanisms are required instead:
 V1 is deliberately **deterministic and rule-based**, not ML-based, so that every auto-approval
 decision is simple, explainable, and auditable:
 
-- **Frequency cap:** maximum number of claims per customer within Kroger's existing
-  **90-day policy window**.
-- **Dollar cap:** maximum auto-approved remediation value per claim and per rolling period;
-  anything above the cap routes to a human regardless of corroboration.
+- **Frequency + dollar cap (concrete V1 rule):** a claim auto-approves only if, looking
+  back over a trailing **90-day window**, the customer is under **6 total remediations**
+  of that type **and** under **$300 total remediated** of that type. Exceeding *either*
+  threshold routes to a human, regardless of corroboration. These are real configured
+  values (`PolicyConfig` keys, e.g. `refund_auto_max_count_90d` = 6,
+  `refund_auto_max_amount_90d` = 300 — see Phase 2's data model), not hardcoded, so
+  Trust & Safety can tune them without a code deploy.
 - **Corroboration check:** the claimed issue must match a real event in the order's unified
   timeline; uncorroborated claims route to a human.
 
-Three remediation types, with autonomy tiered by financial reversibility/risk:
+Three remediation types, with autonomy tiered by financial reversibility/risk. **For V1,
+all three share the identical 6-count / $300 cap above** — a deliberate simplification;
+giving loyalty points and store credit their own, likely looser, caps (since they're
+lower-stakes and reversible) is named as a V2 refinement rather than solved now:
 
 | Remediation | Mechanism | Autonomy |
 |---|---|---|
-| Loyalty points | Ledger credit to the membership ID | Fully autonomous within policy caps |
-| Store credit | Signed single-use code, QR/barcode redemption | Fully autonomous within policy caps |
-| Refund | Stripe (test-mode) refund against the original payment intent, idempotency-keyed | Agent recommends; human-gated above a cap, since this is the one irreversible, real-money path |
+| Loyalty points | Ledger credit to the membership ID | Fully autonomous within the shared policy cap |
+| Store credit | Signed single-use code, QR/barcode redemption | Fully autonomous within the shared policy cap |
+| Refund | Stripe (test-mode) refund against the original payment intent, idempotency-keyed | Agent recommends; human-gated above the shared cap, since this is the one irreversible, real-money path |
+
+V1 also fixes **which remediation type applies to which issue** deterministically, rather
+than offering the customer a choice (that's named as V2 work too):
+
+| issue_type | remediation_type | Why |
+|---|---|---|
+| DAMAGED | Refund | No usable item received — real monetary loss |
+| SPOILED | Refund | Same reasoning |
+| MISSING_ITEM | Refund | Paid for something never received at all |
+| DUPLICATE | Refund | A billing error (overcharge), not a quality issue |
+| WRONG_ITEM | Store credit | Received something, just not what was ordered |
+| BAD_SUBSTITUTION | Loyalty points | Lowest-severity case; points feel proportionate |
 
 ### Out of scope for V1 (explicitly deferred)
 
 - **V2 — ML-based anomaly/fraud scoring.** A statistical model that scores behavior patterns
   across a customer's full history, rather than fixed thresholds. Named here deliberately so
   the limits of V1's rule-based approach are explicit rather than implied.
+- **V2 — per-remediation-type caps.** Loyalty points and store credit sharing the exact
+  same 6-count/$300 cap as refund is a V1 simplification, not a belief that they carry
+  equal risk.
+- **V2 — customer choice of remediation type.** V1 assigns remediation type deterministically
+  from `issue_type` (table above); letting the customer choose among eligible options is
+  deferred.
 - A customer-facing order-tracking UI beyond what's needed to demo the complaint flow.
 - Real payment processing (refunds run against Stripe test mode only — see ADR in Phase 2).
 
@@ -106,8 +130,15 @@ users.)*
 > honestly measurable from the demo itself is the AI agent's own resolution time, split
 > out separately for auto-resolved vs. escalated-to-human cases.
 
-## 7. Open Questions for Phase 2 (Architecture)
+## 7. Open Questions for Phase 2 (Architecture) — resolved
 
-- Exact dollar thresholds for the auto-approval caps (policy configuration, not hardcoded).
-- How the corroboration check queries the unified order timeline (data model dependency).
-- Where policy thresholds live so Trust & Safety can tune them without a code deploy.
+All three were resolved during the Phase 2 data-model work rather than staying open:
+
+- ~~Exact dollar thresholds for the auto-approval caps~~ → resolved: 6 count / $300 per
+  90 days, shared across all three remediation types for V1 (see §5 above).
+- ~~How the corroboration check queries the unified order timeline~~ → resolved:
+  `Claim.matched_event_id` references `OrderEvent.id` directly
+  (`docs/02-architecture/data-model.md`).
+- ~~Where policy thresholds live so Trust & Safety can tune them without a code deploy~~ →
+  resolved: the `PolicyConfig` table, with every change captured in `AuditLogEntry`
+  (`before_state`/`after_state`).
