@@ -247,3 +247,20 @@ a near-canonical AI PM interview question, and a lot of candidates answer it def
 step requires language understanding or fuzzy judgment, and defends keeping everything else
 deterministic — which is also a direct, practical answer to "how do you keep an AI agent
 auditable and prevent it from silently making financial decisions."
+
+### B12. Use a real business rule as the default, and name the uniform-ness as a simplification
+**Concept:** When asked for the actual refund cap, the answer wasn't an invented number —
+it was a real rule: no more than 6 refunds or $300 total per customer in a trailing 90-day
+window, whichever trips first. Rather than inventing separate, more "sophisticated" caps for
+loyalty points and store credit, V1 applies this identical 6/$300 cap to all three
+remediation types — a deliberate simplification, explicitly labeled as one in the PRD and
+data model, with "give each remediation type its own cap" named as V2 work.
+**Why it matters:** there's a recurring temptation in system design interviews to reach for
+the more sophisticated-sounding answer (differentiated caps per risk tier) even when a
+uniform rule is genuinely fine for the scope at hand. The stronger move is picking the
+simpler rule on purpose and saying so explicitly — "these are intentionally the same for
+now, here's the real refinement I'd make at the next stage" — rather than either
+over-engineering prematurely or quietly leaving the simplification unstated.
+**Where it showed up here:** `docs/02-architecture/data-model.md`'s `PolicyConfig` section,
+and the PRD's V1 scope table, both now cite this rule by its real numbers instead of a
+placeholder threshold.
