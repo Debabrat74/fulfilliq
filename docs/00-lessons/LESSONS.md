@@ -225,3 +225,25 @@ pasted into a wiki is a concrete, demonstrable piece of engineering-process matu
 `system-integrations`) follow exactly this split — source, rendered image, and documentation
 as three separate files with three separate jobs, rather than one flat picture with no
 editable history behind it.
+
+### B11. Scope AI narrowly: translation and judgment-at-the-margins, not the decision itself
+**Concept:** Prompted by a direct, good question — "where does AI actually come into this,
+seems like just APIs would work" — the honest answer turned out to be: almost nowhere, and
+that's by design. A plain API/database approach handles the dollar caps, the frequency caps,
+and (if the input were structured) even the corroboration check. The one thing a plain API
+cannot do is **turn an unstructured chat message into the structured data those deterministic
+rules need** — e.g. "the lettuce was brown and slimy, and you also sent 2% instead of whole
+milk" becoming two separate structured claims with item + issue type. That translation step
+(NLU — Natural Language Understanding) is where AI earns its place; everything downstream —
+the approval decision, the money-moving action — stays plain, auditable code.
+**Resulting design:** the component diagram has exactly one AI-backed box (the Claim
+Interpreter) out of seven. The Policy Engine (deterministic rules) and Remediation Executor
+(calls Stripe/Loyalty) are both plain code, deliberately kept unreachable from the LLM
+directly — the Claim Interpreter proposes a structured interpretation, the Policy Engine
+disposes of it.
+**Why it matters:** "why does this need AI, couldn't you have built it with regular APIs" is
+a near-canonical AI PM interview question, and a lot of candidates answer it defensively
+("AI makes it smarter/better") instead of precisely. The stronger answer names exactly which
+step requires language understanding or fuzzy judgment, and defends keeping everything else
+deterministic — which is also a direct, practical answer to "how do you keep an AI agent
+auditable and prevent it from silently making financial decisions."
