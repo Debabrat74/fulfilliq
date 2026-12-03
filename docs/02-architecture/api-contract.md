@@ -14,6 +14,24 @@ All endpoints are versioned under `/v1`. Authentication for customer-facing endp
 **session-based** — the backend already knows the authenticated `customer_id` from the
 session; the customer never supplies their own customer ID directly.
 
+## Quick reference
+
+| Who | Endpoint | What it's for |
+|---|---|---|
+| Customer | `GET /v1/orders/recent` | Shows last-30-days orders so they can pick one |
+| Customer | `POST /v1/complaints` | Submits the complaint; runs the whole pipeline, returns the outcome |
+| Customer | `GET /v1/complaints/{id}` | Reloads a past conversation or checks on an escalated one |
+| CS/Ops Agent | `GET /v1/ops/queue` | The worklist of stuff needing a human |
+| CS/Ops Agent | `GET /v1/ops/complaints/{id}` | Full detail to make the call — order history, claims, why it escalated |
+| CS/Ops Agent | `POST /v1/ops/resolutions/{id}/approve` or `/reject` | The actual decision |
+| Trust & Safety | `GET /v1/dashboard/metrics` | The 3 PRD success metrics |
+| Trust & Safety | `GET /v1/dashboard/audit-log` | Browse everything the system/agents have done |
+| Trust & Safety | `POST /v1/dashboard/resolutions/{id}/flag` | Mark a past auto-approval as a false positive |
+| Trust & Safety | `GET`/`PATCH /v1/dashboard/policy-config` | Tune the auto-approval caps, no deploy needed |
+| System (internal) | `POST /credit` on the mock Loyalty service | FulfillIQ crediting loyalty points |
+| System (external) | Stripe refund API | FulfillIQ issuing a real refund (test mode) |
+| System (seeded, not live) | order/event data | No real channel systems yet, so this is just loaded by a script |
+
 ## Design decision: synchronous, not async
 
 `POST /v1/complaints` runs the full pipeline (Claim Interpreter → Policy Engine →
