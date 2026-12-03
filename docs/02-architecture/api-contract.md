@@ -1,8 +1,14 @@
 # FulfillIQ — API Contract
 
 **Phase:** 2 — Architecture
-**Scope:** Chunks 1–2 of 3 — customer-facing and CS/Ops-facing endpoints. Trust & Safety /
-dashboard and system-to-system endpoints follow in the final chunk.
+**Scope:** Complete — customer-facing, CS/Ops-facing, Trust & Safety/dashboard, and
+system-to-system endpoints.
+
+**Correction made while drafting chunk 3:** chunk 1's `POST /v1/complaints` response
+originally omitted the store-credit redemption code/QR data from the resolution object —
+caught and patched below (the `store_credit` block on a `STORE_CREDIT` resolution) while
+designing the dashboard/system-to-system endpoints and realizing the customer had no way to
+actually use a store-credit remediation as originally specified.
 
 All endpoints are versioned under `/v1`. Authentication for customer-facing endpoints is
 **session-based** — the backend already knows the authenticated `customer_id` from the
@@ -110,7 +116,12 @@ Auto-resolved example:
       "resolution": {
         "remediation_type": "STORE_CREDIT",
         "amount": 3.49,
-        "status": "AUTO_APPROVED"
+        "status": "AUTO_APPROVED",
+        "store_credit": {
+          "code": "SC-7X29-K4MD",
+          "qr_data": "data:image/png;base64,...",
+          "expires_at": "2027-01-15T00:00:00Z"
+        }
       }
     }
   ],
@@ -297,3 +308,108 @@ fails.
 Error cases: `409 Conflict` if the resolution isn't currently `PENDING_HUMAN_APPROVAL`
 (someone else already acted on it — a real possibility in a shared queue with no
 assignment model yet); `403` if the session's user role isn't `CS_AGENT`/`ADMIN`.
+
+---
+
+# Chunk 3 — Trust & Safety/dashboard endpoints and system-to-system calls
+
+## 7. `GET /v1/dashboard/metrics`
+
+The three PRD success metrics, computed on read from existing tables rather than a
+separate metrics table — deflection rate from `Complaint.status`, time-to-resolution from
+`submitted_at`/`resolved_at`, false-approval rate from `Resolution.flagged_false_positive`.
+
+```
+GET /v1/dashboard/metrics?window_days=30
+
+200 OK
+{
+  "window_days": 30,
+  "deflection_rate": 0.78,
+  "time_to_resolution": { "median_seconds": 42, "p90_seconds": 310 },
+  "false_approval_rate": 0.015
+}
+```
+
+## 8. `GET /v1/dashboard/audit-log`
+
+Read-only, filterable by entity type and date range.
+
+```
+GET /v1/dashboard/audit-log?entity_type=Resolution&from=2026-11-01&to=2026-12-02
+
+200 OK
+{
+  "entries": [
+    {
+      "id": "aud_...",
+      "entity_type": "Resolution",
+      "entity_id": "res_...",
+      "actor_type": "POLICY_ENGINE",
+      "action": "AUTO_APPROVED",
+      "reasoning": "...",
+      "occurred_at": "..."
+    }
+  ]
+}
+```
+
+## 9. `POST /v1/dashboard/resolutions/{id}/flag`
+
+Trust & Safety marking an already-completed auto-approval as a false positive after the
+fact — distinct from CS/Ops rejecting a `PENDING_HUMAN_APPROVAL` resolution (chunk 2),
+which happens before completion. This one is retrospective.
+
+```
+POST /v1/dashboard/resolutions/res_.../flag
+{ "reason": "corroborated event was actually a data entry error upstream" }
+
+200 OK
+{ "resolution_id": "res_...", "flagged_false_positive": true }
+```
+
+## 10. `GET /v1/dashboard/policy-config` and `PATCH /v1/dashboard/policy-config/{key}`
+
+Tuning the auto-approval caps without a code deploy, per the PRD.
+
+```
+PATCH /v1/dashboard/policy-config/refund_auto_max_amount_90d
+{ "value": "250" }
+
+200 OK
+{ "key": "refund_auto_max_amount_90d", "value": "250", "updated_by": "usr_...", "updated_at": "..." }
+```
+
+This writes an `AuditLogEntry` with `before_state`/`after_state` capturing the old and new
+value — the one case in the whole system where those two fields actually get used, since
+every other audit entry is a one-way action record rather than a state change.
+
+## 11. System-to-system — the mock Loyalty service
+
+The contract for the small separate service from the Option A decision
+(`system-integrations.md`), called by the Remediation Executor.
+
+```
+POST /credit   (internal, mock-loyalty-service)
+{ "loyalty_membership_id": "LM-882013", "points": 500, "idempotency_key": "idem_abc123" }
+
+200 OK
+{ "external_confirmation_id": "loy-conf-9f2e", "status": "CONFIRMED" }
+```
+
+No real ledger or delay — it confirms immediately, which is honestly what "mock" means
+here. Replaying the same `idempotency_key` returns the original confirmation rather than
+crediting twice.
+
+## 12. Stripe
+
+Not FulfillIQ's contract to design — a real external API (test mode). Documented here only
+as what we send via Stripe's own refund endpoint: `stripe_payment_intent_id` (from the
+original order), `amount`, and our own `idempotency_key`.
+
+## 13. Order/event ingestion from fulfillment channels
+
+`system-integrations.md` shows channel systems feeding FulfillIQ, but there's no real
+channel system to integrate with at this project's scale. For V1, order and event data is
+seeded directly into the database by a script rather than received through a live
+webhook-receiving endpoint — a named simplification, not something built and faked.
