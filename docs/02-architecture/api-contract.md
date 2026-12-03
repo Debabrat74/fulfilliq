@@ -22,7 +22,7 @@ session; the customer never supplies their own customer ID directly.
 | Customer | `POST /v1/complaints` | Submits the complaint; runs the whole pipeline, returns the outcome |
 | Customer | `GET /v1/complaints/{id}` | Reloads a past conversation or checks on an escalated one |
 | CS/Ops Agent | `GET /v1/ops/queue` | The worklist of stuff needing a human |
-| CS/Ops Agent | `GET /v1/ops/complaints/{id}` | Full detail to make the call — order history, claims, why it escalated |
+| CS/Ops Agent | `GET /v1/ops/complaints/{id}` | Full detail on any complaint, any status — order history, claims, audit trail |
 | CS/Ops Agent | `POST /v1/ops/resolutions/{id}/approve` or `/reject` | The actual decision |
 | Trust & Safety | `GET /v1/dashboard/metrics` | The 3 PRD success metrics |
 | Trust & Safety | `GET /v1/dashboard/audit-log` | Browse everything the system/agents have done |
@@ -235,10 +235,16 @@ GET /v1/ops/queue
 
 ## 5. `GET /v1/ops/complaints/{id}`
 
-Full detail an agent needs to decide. This reuses `AuditLogEntry` rather than inventing a
-new "why was this escalated" field — the Policy Engine already writes its reasoning as free
-text to the audit log at the moment it escalates something, so surfacing that here keeps
-the schema consistent instead of duplicating the same information in a new column.
+Full detail on **any** complaint, regardless of status — not restricted to escalated ones.
+It's a general lookup (a customer calling back about something already auto-resolved,
+Trust & Safety pulling one specific complaint instead of scanning the audit-log stream),
+not solely the escalation-review view. For a complaint that's `ESCALATED`, this is also
+what the agent uses to decide; for one that's `AUTO_RESOLVED`, `audit_trail` just reflects
+`AUTO_APPROVED` instead. This reuses `AuditLogEntry` rather than inventing a new
+"why was this escalated" field — the Policy Engine already writes its reasoning as free
+text to the audit log at the moment it decides something, whichever way, so surfacing that
+here keeps the schema consistent instead of duplicating the same information in a new
+column.
 
 ```
 GET /v1/ops/complaints/cmp_9f3e1a2b4c5d
