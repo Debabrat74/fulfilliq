@@ -1,8 +1,8 @@
 # FulfillIQ — API Contract
 
 **Phase:** 2 — Architecture
-**Scope:** Chunk 1 of 3 — customer-facing endpoints. CS/Ops-facing and Trust & Safety /
-system-to-system endpoints follow in later chunks.
+**Scope:** Chunks 1–2 of 3 — customer-facing and CS/Ops-facing endpoints. Trust & Safety /
+dashboard and system-to-system endpoints follow in the final chunk.
 
 All endpoints are versioned under `/v1`. Authentication for customer-facing endpoints is
 **session-based** — the backend already knows the authenticated `customer_id` from the
@@ -161,3 +161,139 @@ GET /v1/complaints/cmp_9f3e1a2b4c5d
 403 Forbidden  (not this customer's complaint)
 { "error": "complaint_not_found_for_customer" }
 ```
+
+---
+
+# Chunk 2 — CS/Ops-facing endpoints
+
+These require a `USER` session (role `CS_AGENT` or `ADMIN`) — a different auth context from
+chunk 1's customer session. This is the human side of the escalation path named in the
+customer-workflow diagram.
+
+## 4. `GET /v1/ops/queue`
+
+The escalation worklist. For V1 this is everything currently sitting in `ESCALATED` /
+`PENDING_HUMAN_APPROVAL`, returned oldest-first (FIFO) — no filtering, sorting, or
+assignment options yet; any agent can pick up any item.
+
+```
+GET /v1/ops/queue
+
+200 OK
+{
+  "queue": [
+    {
+      "complaint_id": "cmp_9f3e1a2b4c5d",
+      "order_number": "KR-4821093",
+      "submitted_at": "2026-12-01T14:03:00Z",
+      "waiting_minutes": 42,
+      "claims": [
+        {
+          "claim_id": "clm_1122334455",
+          "issue_type": "DAMAGED",
+          "corroborated": true,
+          "resolution": {
+            "remediation_type": "REFUND",
+            "amount": 4.99,
+            "status": "PENDING_HUMAN_APPROVAL"
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+## 5. `GET /v1/ops/complaints/{id}`
+
+Full detail an agent needs to decide. This reuses `AuditLogEntry` rather than inventing a
+new "why was this escalated" field — the Policy Engine already writes its reasoning as free
+text to the audit log at the moment it escalates something, so surfacing that here keeps
+the schema consistent instead of duplicating the same information in a new column.
+
+```
+GET /v1/ops/complaints/cmp_9f3e1a2b4c5d
+
+200 OK
+{
+  "complaint_id": "cmp_9f3e1a2b4c5d",
+  "raw_text": "the lettuce was brown and slimy...",
+  "status": "ESCALATED",
+  "submitted_at": "2026-12-01T14:03:00Z",
+  "order": {
+    "id": "ord_a1b2c3d4e5f6",
+    "order_number": "KR-4821093",
+    "channel": "BOPIS",
+    "promised_at": "2026-11-28T18:00:00Z",
+    "total_amount": 54.23,
+    "events": [
+      { "event_type": "SUBSTITUTED", "item_sku": "SKU-4471", "occurred_at": "2026-11-28T17:40:00Z" }
+    ]
+  },
+  "claims": [
+    {
+      "claim_id": "clm_1122334455",
+      "issue_type": "DAMAGED",
+      "matched_event_id": "evt_...",
+      "match_confidence": 0.91,
+      "corroborated": true,
+      "resolution": {
+        "resolution_id": "res_...",
+        "remediation_type": "REFUND",
+        "amount": 4.99,
+        "status": "PENDING_HUMAN_APPROVAL"
+      }
+    }
+  ],
+  "audit_trail": [
+    {
+      "action": "ESCALATED",
+      "actor_type": "POLICY_ENGINE",
+      "reasoning": "Customer has 6 remediations in trailing 90 days — at count cap. Routed to human.",
+      "occurred_at": "2026-12-01T14:03:02Z"
+    }
+  ]
+}
+```
+
+## 6. `POST /v1/ops/resolutions/{id}/approve` and `POST /v1/ops/resolutions/{id}/reject`
+
+The core actions. For V1, approve executes the resolution exactly as proposed — no amount
+override; that's named as V2 work, consistent with the other simplifications already named
+in the data model. Reject requires a reason; approve takes an optional note instead, since
+the approval itself is the record.
+
+```
+POST /v1/ops/resolutions/res_.../approve
+{ "note": "confirmed via photo attached to complaint" }   // optional
+
+200 OK
+{
+  "resolution_id": "res_...",
+  "status": "COMPLETED",
+  "complaint_status": "HUMAN_RESOLVED"
+}
+```
+
+```
+POST /v1/ops/resolutions/res_.../reject
+{ "reason": "order events show no substitution occurred on this SKU" }   // required
+
+200 OK
+{
+  "resolution_id": "res_...",
+  "status": "REJECTED",
+  "complaint_status": "HUMAN_RESOLVED"
+}
+```
+
+Both write an `AuditLogEntry` (`actor_type: HUMAN_USER`, `actor_id` = the agent's
+`USER.id`, `reasoning` = the note/reason) and move `Complaint.status` to `HUMAN_RESOLVED`
+with `resolved_by: HUMAN` and `resolved_at` set, stopping the time-to-resolution clock.
+Approve additionally triggers the same Remediation Executor the auto-path uses (a real
+Stripe/Loyalty call), so `status` can come back `FAILED` instead of `COMPLETED` if that call
+fails.
+
+Error cases: `409 Conflict` if the resolution isn't currently `PENDING_HUMAN_APPROVAL`
+(someone else already acted on it — a real possibility in a shared queue with no
+assignment model yet); `403` if the session's user role isn't `CS_AGENT`/`ADMIN`.
