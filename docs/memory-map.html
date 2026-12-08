@@ -1,0 +1,216 @@
+<title>FulfillIQ Memory Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: top-level mindmap for the shape, collapsible tree nodes for depth */
+:root{
+  --bg:#f5f4ef; --surface:#ffffff; --surface-2:#eceae2;
+  --fg:#262622; --muted:#6b685f; --line:#ddd9cd;
+  --accent:#0f6e5c; --accent-ink:#ffffff; --accent-soft:#e3f0ec;
+  --warn:#9a5b1f;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#15181a; --surface:#1d2124; --surface-2:#262b2e;
+    --fg:#eceae3; --muted:#9a978c; --line:#333a3d;
+    --accent:#3fcfa9; --accent-ink:#0b1210; --accent-soft:#163530;
+    --warn:#e0a35f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15181a; --surface:#1d2124; --surface-2:#262b2e;
+  --fg:#eceae3; --muted:#9a978c; --line:#333a3d;
+  --accent:#3fcfa9; --accent-ink:#0b1210; --accent-soft:#163530;
+  --warn:#e0a35f;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--fg);
+  font-family:'Inter',system-ui,sans-serif;
+  padding-left:max(16px, env(safe-area-inset-left,0px));
+  padding-right:max(16px, env(safe-area-inset-right,0px));
+  padding-block:28px 60px;
+  max-width:880px; margin:0 auto;
+  line-height:1.5;
+}
+h1,h2,h3{font-family:'Space Grotesk',system-ui,sans-serif; text-wrap:balance; margin:0}
+h1{font-size:1.7rem; letter-spacing:-0.01em}
+.sub{color:var(--muted); font-size:0.95rem; margin-top:6px}
+header{margin-bottom:22px}
+
+.principle{
+  background:var(--accent-soft); border:1px solid var(--accent);
+  border-radius:14px; padding:16px 18px; margin:22px 0 28px;
+  font-size:1.02rem;
+}
+.principle b{color:var(--accent)}
+
+.mindmap-wrap{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:6px 4px; margin-bottom:28px; overflow-x:auto}
+
+section.branch{margin-bottom:14px}
+details{
+  background:var(--surface); border:1px solid var(--line); border-radius:12px;
+  padding:0; margin-bottom:10px; overflow:hidden;
+}
+summary{
+  cursor:pointer; list-style:none; padding:13px 16px;
+  display:flex; align-items:center; gap:10px; font-family:'Space Grotesk',system-ui,sans-serif;
+  font-size:1.05rem; font-weight:600;
+}
+summary::-webkit-details-marker{display:none}
+summary::before{
+  content:"›"; display:inline-block; color:var(--accent); font-size:1.3rem;
+  transition:transform .15s ease; width:1em;
+}
+details[open] summary::before{transform:rotate(90deg)}
+summary .tag{
+  margin-left:auto; font-family:'Inter',sans-serif; font-weight:500; font-size:0.78rem;
+  color:var(--muted); background:var(--surface-2); padding:2px 9px; border-radius:999px;
+  white-space:nowrap;
+}
+.branch-body{padding:4px 18px 16px 42px; border-top:1px solid var(--line)}
+.node{position:relative; padding:8px 0 8px 16px; border-left:2px solid var(--line); margin-left:2px}
+.node:last-child{border-left:2px solid transparent}
+.node::before{content:""; position:absolute; left:-2px; top:17px; width:14px; height:2px; background:var(--line)}
+.node h4{font-size:0.95rem; margin:0 0 3px; font-family:'Inter',sans-serif; font-weight:650}
+.node p{margin:0; color:var(--muted); font-size:0.88rem}
+.node code{background:var(--surface-2); padding:1px 5px; border-radius:5px; font-size:0.82em}
+
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px 18px}
+@media (max-width:560px){.grid2{grid-template-columns:1fr}}
+
+.pill-row{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px}
+.pill{background:var(--surface-2); border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:0.8rem; font-family:'Space Grotesk',monospace}
+
+footer{margin-top:30px; color:var(--muted); font-size:0.82rem; text-align:center}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;650;700&family=Inter:wght@400;500;650&display=swap">
+
+<header>
+  <h1>FulfillIQ — Memory Map</h1>
+  <p class="sub">Phase 1–2 recall, at a glance. Tap any branch below to expand it.</p>
+</header>
+
+<div class="mindmap-wrap">
+<pre class="mermaid">
+mindmap
+  root((FulfillIQ))
+    Phase 1 Product
+      3 personas
+      V1 rule: 6 / $300 per 90d
+      issue → remediation map
+      3 success metrics
+    Phase 2 Architecture
+      4 diagrams
+      Data model: 12 tables
+      API contract: 14 endpoints
+      4 ADRs
+      NFRs
+      6 threats
+    Core principle
+      AI translates only
+      Everything else deterministic
+</pre>
+</div>
+
+<div class="principle">
+  <b>The one sentence that explains everything:</b> the <b>Claim Interpreter</b> (the only AI-backed piece) only turns a messy complaint into structured claims — it never decides, approves, or moves money. Every decision after that (<b>Policy Engine</b>) and every action that touches money or points (<b>Remediation Executor</b>) is plain, deterministic, auditable code.
+</div>
+
+<section class="branch">
+<details open>
+<summary>Phase 1 — Product (PRD)<span class="tag">foundation</span></summary>
+<div class="branch-body">
+  <div class="node"><h4>Problem</h4><p>Customers get bad substitutions, damaged/spoiled items, wrong or duplicate items — no fast, trustworthy way to resolve a complaint across fulfillment channels.</p></div>
+  <div class="node"><h4>3 personas</h4><p>Customer · CS/Ops Agent · Trust &amp; Safety</p></div>
+  <div class="node"><h4>V1 auto-approval rule</h4><p>Trailing <b>90-day window</b>: under <b>6</b> remediations <i>and</i> under <b>$300</b> total of that type — shared uniformly across all 3 remediation types in V1. Exceeding either routes to a human.</p></div>
+  <div class="node"><h4>issue_type → remediation_type (deterministic)</h4>
+    <div class="pill-row">
+      <span class="pill">DAMAGED → Refund</span><span class="pill">SPOILED → Refund</span>
+      <span class="pill">MISSING_ITEM → Refund</span><span class="pill">DUPLICATE → Refund</span>
+      <span class="pill">WRONG_ITEM → Store credit</span><span class="pill">BAD_SUBSTITUTION → Loyalty pts</span>
+    </div>
+  </div>
+  <div class="node"><h4>3 success metrics</h4><p>Deflection rate · Time-to-resolution · False-approval rate</p></div>
+</div>
+</details>
+</section>
+
+<section class="branch">
+<details open>
+<summary>4 Diagrams<span class="tag">architecture</span></summary>
+<div class="branch-body">
+  <div class="node"><h4>Customer workflow</h4><p>Customer → FulfillIQ → "eligible &amp; corroborated?" → auto-resolve or escalate → back to customer (via CS/Ops on escalation)</p></div>
+  <div class="node"><h4>System integrations</h4><p>Fulfillment channels, Claude/Anthropic API, Stripe (test mode), mock Loyalty Platform — Trust &amp; Safety deliberately excluded here</p></div>
+  <div class="node"><h4>Component diagram</h4><p>7 components — only the <b>Claim Interpreter</b> is AI-backed (purple); Policy Engine &amp; Remediation Executor are deterministic (orange)</p></div>
+  <div class="node"><h4>Data model / ERD</h4><p>12 entities, 3 chunks — detailed in its own branch below</p></div>
+</div>
+</details>
+</section>
+
+<section class="branch">
+<details>
+<summary>Data Model — 12 tables<span class="tag">prefixed IDs</span></summary>
+<div class="branch-body">
+  <div class="node"><h4>Chunk 1 — core order</h4><p><code>Customer</code> <code>Order</code> <code>OrderEvent</code></p></div>
+  <div class="node"><h4>Chunk 2 — complaint flow</h4><p><code>Complaint</code> <code>Claim</code> <code>Resolution</code></p></div>
+  <div class="node"><h4>Chunk 3 — remediation, audit, config</h4><p><code>User</code> <code>StoreCreditRedemption</code> <code>RefundRequest</code> <code>LoyaltyCreditLog</code> <code>AuditLogEntry</code> <code>PolicyConfig</code></p></div>
+  <div class="node"><h4>Corroboration = 3-part grounding check</h4><p>Same order + matching item_sku + compatible event_type for the issue_type. LLM's own confidence score is never load-bearing.</p></div>
+</div>
+</details>
+</section>
+
+<section class="branch">
+<details>
+<summary>API Contract — 14 endpoints<span class="tag">4 actors</span></summary>
+<div class="branch-body grid2">
+  <div class="node"><h4>Customer (3)</h4><p>Recent orders · submit complaint · check complaint</p></div>
+  <div class="node"><h4>CS/Ops Agent (3)</h4><p>Escalation queue · complaint detail · approve/reject</p></div>
+  <div class="node"><h4>Trust &amp; Safety (4)</h4><p>Metrics · audit log · flag false-positive · tune PolicyConfig</p></div>
+  <div class="node"><h4>System (3) + Operational (1)</h4><p>Mock Loyalty <code>POST /credit</code> · Stripe refund · seeded order/event data · <code>GET /health</code></p></div>
+</div>
+</details>
+</section>
+
+<section class="branch">
+<details>
+<summary>4 ADRs<span class="tag">why, not just what</span></summary>
+<div class="branch-body">
+  <div class="node"><h4>ADR-001</h4><p>Rule-based deterministic V1 — no ML fraud scoring (no labeled data, needs to be explainable)</p></div>
+  <div class="node"><h4>ADR-002</h4><p>SQLite for dev, Postgres for prod — a deliberate learning choice, not a load requirement</p></div>
+  <div class="node"><h4>ADR-003</h4><p>Stripe in test mode — real integration rigor (idempotency, async), fake money</p></div>
+  <div class="node"><h4>ADR-004</h4><p>Mock Loyalty as its own container, called over real HTTP — keeps the diagrams honest</p></div>
+</div>
+</details>
+</section>
+
+<section class="branch">
+<details>
+<summary>NFRs<span class="tag">scale-appropriate</span></summary>
+<div class="branch-body">
+  <div class="node"><h4>Capacity</h4><p>5+ concurrent users · ~1.3GB RAM estimate on the 4GB VPS (n8n can flex if needed)</p></div>
+  <div class="node"><h4>Performance</h4><p>Full pipeline: median &lt;3s, p95 &lt;6s · simple reads &lt;500ms</p></div>
+  <div class="node"><h4>Availability</h4><p>Best-effort, no formal SLA · <code>GET /health</code> to confirm before a demo</p></div>
+  <div class="node"><h4>Backup</h4><p>Nightly <code>pg_dump</code>, 7-day retention · must actually test a restore in Phase 4</p></div>
+  <div class="node"><h4>Running discipline</h4><p>Every estimate here is labeled as unverified, with its own Phase 3/4 validation step named</p></div>
+</div>
+</details>
+</section>
+
+<section class="branch">
+<details>
+<summary>Threat Model — 6 threats<span class="tag">guardrails</span></summary>
+<div class="branch-body">
+  <div class="node"><h4>1. Prompt injection</h4><p>Policy Engine re-derives corroboration from real data — never trusts the LLM's own asserted fields</p></div>
+  <div class="node"><h4>2. Identity/ownership spoofing</h4><p>order_id always verified server-side against the session's customer_id (lesson B13)</p></div>
+  <div class="node"><h4>3. LLM hallucination</h4><p>Surfaced the 3-part grounding check gap — fixed in the data model, not just flagged</p></div>
+  <div class="node"><h4>4. AI directly moving money</h4><p>Claim Interpreter holds zero Stripe/Loyalty credentials — infrastructure-enforced, not a convention</p></div>
+  <div class="node"><h4>5. Malformed LLM output</h4><p>Schema validation fails closed → escalate to human, never guess or crash</p></div>
+  <div class="node"><h4>6. Cost/volume abuse</h4><p>Built now, not deferred: <code>complaint_rate_limit_per_day</code> PolicyConfig, 429 on breach</p></div>
+</div>
+</details>
+</section>
+
+<footer>Everything above is committed on the <code>fulfilliq</code> repo. Phase 3 (code, QA, evals) is next.</footer>
