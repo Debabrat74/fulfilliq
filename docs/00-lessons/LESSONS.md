@@ -282,3 +282,21 @@ trust the data," now applied to identity instead of just complaint content. It a
 good intellectual honesty for an interview setting — correcting your own prior answer when
 new evidence (a real, lived example) contradicts it, rather than defending the first
 instinct.
+
+### A12. A capacity estimate is an assumption to verify, not a fact to carry forward
+**Concept:** When asked "what's the basis of these RAM estimates — industry standard?" the
+honest answer was no: the per-component memory figures in `NFR.md` (FastAPI app, Postgres,
+the mock Loyalty service, Docker overhead) are reasonable ballpark numbers based on general
+knowledge of how these tools typically behave in small configurations — not a cited
+benchmark, and not something actually measured for this project. There's no single
+authoritative number for "how much RAM does Postgres use," because it genuinely depends on
+configuration and data volume.
+**Why it matters:** it's tempting to write a number in a planning document and let it
+quietly become treated as fact simply because it's now written down. The stronger practice
+is to label an estimate as an estimate at the moment it's made, and name the specific step
+that will validate or correct it — here, running `docker stats` against the real containers
+once they're deployed in Phase 4, and updating the doc to reflect what's actually measured
+rather than what was guessed.
+**Where it showed up here:** `docs/02-architecture/NFR.md`'s capacity/resource-footprint
+section explicitly flags its own RAM table as an unverified planning estimate, with the
+Phase 4 validation step named directly in the document rather than left implicit.
