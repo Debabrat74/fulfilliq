@@ -58,3 +58,16 @@ being timed in Phase 3, not guaranteed numbers.
 **Validation step for Phase 3:** once real code is hitting the real Claude API, these
 targets get checked against actual measured latency, and this table gets updated to reflect
 what's true rather than what was estimated — same discipline as NFR-1.
+
+## NFR-3: Availability
+
+**Target:** best-effort availability — no formal uptime guarantee, since anything resembling
+an enterprise SLA (99.9% and the like) would be dishonest at this project's scale. The real
+requirement is narrower and more useful: the system needs to be reliably up *when it's
+actually needed* — before a scheduled demo or an interview walkthrough — which is a
+deployment/runbook concern for Phase 4 more than an architecture-time one.
+
+**What this drives concretely:** a `GET /health` endpoint (added to `api-contract.md`),
+checking that the app can reach its database and the mock Loyalty service. This gives a
+fast, explicit way to confirm "yes, it's actually up" before walking into a demo, rather
+than finding out live that something's down.

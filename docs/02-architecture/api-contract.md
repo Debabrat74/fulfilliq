@@ -31,6 +31,7 @@ session; the customer never supplies their own customer ID directly.
 | System (internal) | `POST /credit` on the mock Loyalty service | FulfillIQ crediting loyalty points |
 | System (external) | Stripe refund API | FulfillIQ issuing a real refund (test mode) |
 | System (seeded, not live) | order/event data | No real channel systems yet, so this is just loaded by a script |
+| Operational (no auth) | `GET /health` | Confirms the app and its dependencies are actually up, before a demo |
 
 ## Design decision: synchronous, not async
 
@@ -431,7 +432,23 @@ Not FulfillIQ's contract to design — a real external API (test mode). Document
 as what we send via Stripe's own refund endpoint: `stripe_payment_intent_id` (from the
 original order), `amount`, and our own `idempotency_key`.
 
-## 13. Order/event ingestion from fulfillment channels
+## 13. `GET /health`
+
+Added per `NFR.md`'s availability requirement — a fast, no-auth operational check that the
+app and its dependencies are actually reachable, used before demos/walkthroughs rather than
+finding out live that something's down.
+
+```
+GET /health
+
+200 OK
+{ "status": "ok", "database": "ok", "loyalty_service": "ok" }
+
+503 Service Unavailable
+{ "status": "degraded", "database": "ok", "loyalty_service": "unreachable" }
+```
+
+## 14. Order/event ingestion from fulfillment channels
 
 `system-integrations.md` shows channel systems feeding FulfillIQ, but there's no real
 channel system to integrate with at this project's scale. For V1, order and event data is
