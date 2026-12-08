@@ -40,3 +40,21 @@ configuration and data volume in ways a planning estimate can't capture.
 superseded by that measurement, not the other way around — a pre-deployment capacity
 estimate should always be verified against reality once reality is available, rather than
 carried through the rest of the project unchecked.
+
+## NFR-2: Performance & Response Time
+
+Since the whole complaint pipeline runs synchronously in one HTTP call (per
+`api-contract.md`), the dominant cost is the Claude API call itself — everything else
+(database reads, the mock Loyalty call, Stripe in test mode) is fast by comparison. Same
+honest framing as NFR-1: these are estimates to validate once real Claude API calls are
+being timed in Phase 3, not guaranteed numbers.
+
+| Endpoint / action | Target |
+|---|---|
+| `POST /v1/complaints` (full pipeline) | median < 3s, p95 < 6s — bounded mostly by Claude API response time, which varies |
+| Simple reads (`GET /v1/orders/recent`, ops queue, dashboard metrics) | < 500ms — plain database queries, no LLM call involved |
+| Approve/reject actions | < 2s — includes a real Stripe/Loyalty call, but both are fast test/mock endpoints |
+
+**Validation step for Phase 3:** once real code is hitting the real Claude API, these
+targets get checked against actual measured latency, and this table gets updated to reflect
+what's true rather than what was estimated — same discipline as NFR-1.
