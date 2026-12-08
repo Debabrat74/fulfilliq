@@ -62,3 +62,39 @@ separate, more fundamental authentication concern handled by standard session se
 specific check. Also not yet built: rate limiting on repeated failed ownership checks, which
 would catch someone systematically guessing order IDs rather than just blocking each
 individual attempt — named as V2 work.
+
+## Threat 3: LLM hallucination feeding a false approval
+
+**Scenario:** No attacker needed here — a genuine, honest customer complaint comes in, but
+the Claim Interpreter simply gets it wrong. It reports `match_confidence: 0.95` and sets
+`matched_event_id` to point at a real `OrderEvent` row — but it's the wrong event (a
+`DELIVERED` event instead of a `DAMAGED_AT_PICK` event, say, or the right order but the
+wrong item). The row genuinely exists, so a naive "does this ID resolve to a real row"
+check would pass, even though it doesn't actually support the claim being made.
+
+**Why it matters:** this is, honestly, the main real-world driver behind the PRD's
+"false-approval rate" metric — not malice, just an imprecise model being trusted a little
+too much.
+
+**Gap this surfaced (fixed in `data-model.md` as part of this threat entry):** merely
+checking that `matched_event_id` resolves to a real row (Threat 1's mitigation) isn't
+actually sufficient on its own — a hallucinated match can reference a real event that's
+still the wrong one. `Claim.corroborated` is now defined as a three-part grounding check:
+(1) the referenced event belongs to the same order as the complaint, (2) its `item_sku`
+matches the claim's `item_sku`, and (3) its `event_type` is compatible with the claimed
+`issue_type` via a small fixed mapping (`DAMAGED`/`SPOILED` only corroborate against
+`DAMAGED_AT_PICK`/`COLD_CHAIN_BREACH`; `WRONG_ITEM`/`DUPLICATE` only against
+`SUBSTITUTED`/`SHORT_PICKED`). This is exactly the kind of gap a threat model exists to
+catch — the data model previously said "corroborated: Policy Engine's deterministic
+yes/no" without ever pinning down what, specifically, makes something count as corroborated.
+
+**Mitigation:** the three-part grounding check above, entirely in deterministic code — the
+LLM's own `match_confidence` is informational only, never a substitute for checking the
+data.
+
+**Residual risk:** even with all three checks, a hallucination could theoretically
+reference a real event of the correct type and SKU that's still unrelated to what the
+customer actually described — a rarer failure mode. This is exactly why the escalation path
+and human review exist as a backstop, and why building a labeled eval set (measuring real
+match accuracy against known-correct answers) is named as essential Phase 3 work, not
+optional polish.

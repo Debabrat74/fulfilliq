@@ -110,6 +110,17 @@ simple for V1, no support yet for a human overturning and re-resolving the same 
 | WRONG_ITEM | Store credit | Received something, just not what was ordered |
 | BAD_SUBSTITUTION | Loyalty points | Lowest-severity case; points feel proportionate |
 
+**What "corroborated" actually checks (added via threat modeling, Threat 3 in
+`threat-model.md`):** `Claim.corroborated` is not just "does `matched_event_id` resolve to
+a real row." A hallucinated match can reference a real `OrderEvent` that's still the wrong
+one, so the Policy Engine's check is a three-part grounding check, entirely in deterministic
+code: (1) the referenced event belongs to the same order as the complaint, (2) the event's
+`item_sku` matches the claim's `item_sku`, and (3) the event's `event_type` is compatible
+with the claim's `issue_type` via a small fixed mapping (e.g. `DAMAGED`/`SPOILED` only
+corroborate against `DAMAGED_AT_PICK` or `COLD_CHAIN_BREACH` events; `WRONG_ITEM`/
+`DUPLICATE` only against `SUBSTITUTED` or `SHORT_PICKED`). The LLM's own `match_confidence`
+is never a substitute for this check — it's informational only, never load-bearing.
+
 Letting the customer choose their own remediation type instead is named as V2 work — V1
 keeps this deterministic so the whole pipeline stays auditable with no added schema.
 
