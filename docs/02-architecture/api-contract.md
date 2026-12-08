@@ -174,7 +174,9 @@ promised to the customer yet:
 
 Other error cases: `404` if `order_id` is well-formed but doesn't exist at all (kept
 distinct from the `403` ownership case above, since the two mean different things even
-though both are rejections); `422` if `raw_text` is empty or unreasonably long.
+though both are rejections); `422` if `raw_text` is empty or unreasonably long; `429 Too
+Many Requests` if the customer has exceeded `complaint_rate_limit_per_day` (a tunable
+`PolicyConfig` value, default 10) — see `threat-model.md`, Threat 6.
 
 ## 3. `GET /v1/complaints/{id}`
 

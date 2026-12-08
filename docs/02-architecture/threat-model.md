@@ -158,3 +158,28 @@ fraud or real ambiguity. Not something to solve perfectly up front; something to
 Phase 3 via the eval set — tracking how often validation actually fails and whether that
 rate is trending in a way that suggests the schema itself needs adjusting, not just "more
 escalations are happening."
+
+## Threat 6: Cost/volume abuse
+
+**Scenario:** someone (or a script) spams `POST /v1/complaints` — either with large
+complaint text (each one triggering a real, billed Claude API call) or just sheer request
+volume — to run up the Claude API bill or overload the single-vCPU VPS.
+
+**Why it matters:** this is the one place in the system where any logged-in customer can
+trigger a real external cost just by hitting an endpoint repeatedly, and the one threat on
+this list that's about availability/cost rather than a wrong decision being made.
+
+**Mitigation — built as V1 scope, not deferred:** unlike some of the other residual risks on
+this list, a basic per-customer rate limit is cheap to build, using the same machinery as
+the existing 90-day caps — a count of recent `Complaint` rows by `customer_id`. A new
+tunable `PolicyConfig` value, `complaint_rate_limit_per_day` (default 10), caps how many
+complaints a single customer can submit per rolling 24 hours, independent of the `422` cap
+on individual request size that already bounds per-request cost. Exceeding it returns
+`429 Too Many Requests` on `POST /v1/complaints` (added to `api-contract.md`). Kept as a
+`PolicyConfig` row rather than a hardcoded constant, consistent with the other tunable
+thresholds — Trust & Safety can raise or lower it without a code deploy.
+
+**Residual risk:** this limits one customer acting alone; it doesn't defend against a
+distributed attack using many different customer accounts (which would need IP-based or
+infrastructure-level rate limiting instead) — named as V2 work, since that's a meaningfully
+larger problem than this project's threat model needs to solve for at demo scale.

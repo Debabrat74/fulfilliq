@@ -180,7 +180,7 @@ erDiagram
     }
     POLICY_CONFIG {
         string id PK "cfg_&lt;12 hex chars&gt;"
-        string key "e.g. refund_auto_max_count_90d=6, refund_auto_max_amount_90d=300 (shared by all 3 remediation types in V1)"
+        string key "e.g. refund_auto_max_count_90d=6, refund_auto_max_amount_90d=300 (shared by all 3 remediation types in V1), complaint_rate_limit_per_day=10 (threat-model.md, Threat 6)"
         string value
         string updated_by FK "references USER.id"
         datetime updated_at
