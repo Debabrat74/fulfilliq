@@ -98,3 +98,35 @@ customer actually described — a rarer failure mode. This is exactly why the es
 and human review exist as a backstop, and why building a labeled eval set (measuring real
 match accuracy against known-correct answers) is named as essential Phase 3 work, not
 optional polish.
+
+## Threat 4: The AI directly moving money or points
+
+**Scenario:** What if, through a bug or a successful manipulation, the Claim Interpreter's
+output somehow triggered a real Stripe refund or Loyalty credit call directly — skipping
+the Policy Engine entirely?
+
+**Why it matters:** arguably the single most important guardrail in the whole system, and
+the one that should make anyone reviewing this project feel like "an AI agent that approves
+refunds" is actually trustworthy rather than a leap of faith. If the component that
+processes untrusted free text also held the keys to move real money, any successful
+manipulation of that component (Threat 1, or just a bug) could directly cause a financial
+action with nothing deterministic standing in the way.
+
+**Mitigation:** the Claim Interpreter is architecturally a pure function — complaint text
+and order timeline go in, structured claims come out. It holds no Stripe credentials and no
+Loyalty-service credentials at all; those live only with the Remediation Executor, a
+separate component only ever invoked after the Policy Engine has approved something. This
+isn't just "we designed it this way and trust ourselves not to violate it" — per ADR-004,
+the mock Loyalty service is a genuinely separate container, and the same holds for Stripe
+access: the Claim Interpreter's own runtime simply has no network route or API key to reach
+either one. This is least-privilege / separation-of-duties enforced at the infrastructure
+level, not merely a coding convention.
+
+**Residual risk:** this guarantee only holds if Phase 4's actual deployment respects it —
+if every component ends up sharing one container and one set of environment variables
+(including Stripe keys), the logical separation could quietly erode without anyone deciding
+to break it. Carried forward as an explicit Phase 4 requirement: Stripe/Loyalty credentials
+get injected only into the Remediation Executor's environment, not shared broadly. This
+also doesn't protect against the Policy Engine itself having a bug that wrongly approves
+something — a different concern, addressed by testing and evals in Phase 3, not by this
+boundary.
