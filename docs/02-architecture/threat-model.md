@@ -130,3 +130,31 @@ get injected only into the Remediation Executor's environment, not shared broadl
 also doesn't protect against the Policy Engine itself having a bug that wrongly approves
 something — a different concern, addressed by testing and evals in Phase 3, not by this
 boundary.
+
+## Threat 5: Malformed or unexpected LLM output
+
+**Scenario:** the Claude API call comes back with something that isn't valid JSON, or valid
+JSON missing a required field, or the call itself fails outright (timeout, rate limit, a
+5xx error). What happens if the Policy Engine just assumes well-formed output and tries to
+use it anyway?
+
+**Why it matters:** code that blindly trusts an external API's response shape either
+crashes or — worse — silently proceeds with partial or garbage data. Either way, treating
+an untrusted external response as always well-formed is the same category of mistake as
+trusting unvalidated user input, just one step removed.
+
+**Mitigation:** strict schema validation on the Claim Interpreter's output before the
+Policy Engine ever sees it (e.g., Pydantic models validating the expected shape) — if
+parsing or validation fails for any reason, including the API call failing outright, the
+system fails *closed*, not open: the complaint gets escalated to a human rather than the
+system guessing, proceeding with partial data, or returning a raw error to the customer.
+Same principle as Threats 1 and 3 — the LLM's output is never trusted as-is, it's validated
+like any other untrusted input before anything downstream acts on it.
+
+**Residual risk:** a real tension worth watching rather than assuming away — too strict a
+schema (or a subtle format drift after a model update) could cause more escalations than
+necessary, hurting the deflection-rate metric for reasons that have nothing to do with real
+fraud or real ambiguity. Not something to solve perfectly up front; something to monitor in
+Phase 3 via the eval set — tracking how often validation actually fails and whether that
+rate is trending in a way that suggests the schema itself needs adjusting, not just "more
+escalations are happening."
