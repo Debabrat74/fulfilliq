@@ -71,3 +71,20 @@ deployment/runbook concern for Phase 4 more than an architecture-time one.
 checking that the app can reach its database and the mock Loyalty service. This gives a
 fast, explicit way to confirm "yes, it's actually up" before walking into a demo, rather
 than finding out live that something's down.
+
+## NFR-4: Backup & Recovery
+
+**Context:** Hostinger's own managed backups for this VPS aren't active, and real data
+(orders, complaints, resolutions, the audit log) lives in Postgres there — so "what happens
+if that disk dies or gets corrupted" needs an actual answer, even at this project's scale.
+
+**Target:** a simple, automated nightly backup — a cron job running `pg_dump`, compressed,
+keeping the last 7 days locally on the VPS. Given this is a portfolio project rather than a
+real business, losing a few days of demo data in a worst case is an inconvenience, not a
+catastrophe — so the bar is "a reasonable, automated safety net exists and has been proven
+to actually restore," not "zero data loss, ever," which would be overbuilding for what's
+genuinely at stake here.
+
+**Validation step for Phase 4:** actually restore from a backup at least once, rather than
+just trusting the cron job runs. An untested backup is really just an assumption wearing a
+backup's clothes — same discipline as NFR-1's "verify, don't just estimate."
