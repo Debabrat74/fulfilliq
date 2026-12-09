@@ -105,7 +105,7 @@ mindmap
     Phase 2 Architecture
       4 diagrams
       Data model: 12 tables
-      API contract: 14 endpoints
+      API contract: 15 endpoints
       4 ADRs
       NFRs
       6 threats
@@ -164,12 +164,12 @@ mindmap
 
 <section class="branch">
 <details>
-<summary>API Contract — 14 endpoints<span class="tag">4 actors</span></summary>
+<summary>API Contract — 15 endpoints<span class="tag">4 actors</span></summary>
 <div class="branch-body grid2">
   <div class="node"><h4>Customer (3)</h4><p>Recent orders · submit complaint · check complaint</p></div>
   <div class="node"><h4>CS/Ops Agent (3)</h4><p>Escalation queue · complaint detail · approve/reject</p></div>
   <div class="node"><h4>Trust &amp; Safety (4)</h4><p>Metrics · audit log · flag false-positive · tune PolicyConfig</p></div>
-  <div class="node"><h4>System (3) + Operational (1)</h4><p>Mock Loyalty <code>POST /credit</code> · Stripe refund · seeded order/event data · <code>GET /health</code></p></div>
+  <div class="node"><h4>System (4) + Operational (1)</h4><p>Mock Loyalty <code>POST /credit</code> · Stripe refund · seeded order/event data · store-credit <code>redeem</code> (found via a direct question, not a review) · <code>GET /health</code></p></div>
 </div>
 </details>
 </section>
