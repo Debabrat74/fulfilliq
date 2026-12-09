@@ -32,6 +32,7 @@ session; the customer never supplies their own customer ID directly.
 | System (external) | Stripe refund API | FulfillIQ issuing a real refund (test mode) |
 | System (seeded, not live) | order/event data | No real channel systems yet, so this is just loaded by a script |
 | Operational (no auth) | `GET /health` | Confirms the app and its dependencies are actually up, before a demo |
+| System (internal, POS stand-in) | `POST /v1/store-credit/redeem` | Marks a store-credit code redeemed; prevents double-redemption |
 
 ## Design decision: synchronous, not async
 
@@ -456,3 +457,35 @@ GET /health
 channel system to integrate with at this project's scale. For V1, order and event data is
 seeded directly into the database by a script rather than received through a live
 webhook-receiving endpoint — a named simplification, not something built and faked.
+
+## 15. `POST /v1/store-credit/redeem`
+
+A gap found after the fact (by a direct question, not by review): the data model and
+chunk 1's `store_credit` payload both imply a redemption lifecycle (`StoreCreditRedemption.
+redeemed_at`, starting `null`), but no endpoint ever existed to actually redeem a code. Real
+redemption happens by scanning a QR code at a physical store POS, which this project has no
+way to integrate with — this endpoint is a minimal stand-in for what that POS integration
+would call, built for demo completeness rather than left unaddressed.
+
+Internal/system auth (a POS-system credential, not a customer or CS/Ops session).
+
+```
+POST /v1/store-credit/redeem
+{ "code": "SC-7X29-K4MD" }
+
+200 OK
+{
+  "code": "SC-7X29-K4MD",
+  "status": "REDEEMED",
+  "amount": 3.49,
+  "redeemed_at": "2026-12-08T14:02:00Z"
+}
+```
+
+Error cases: `404` if the code doesn't exist at all; `409 Conflict` if the code was
+**already redeemed** — the one real guardrail here, since a store-credit code is
+effectively a bearer credential (whoever has it can use it), so without this check the same
+code could be redeemed twice; `410 Gone` if `expires_at` has passed.
+
+Writes an `AuditLogEntry` (`actor_type: SYSTEM`, `entity_type: StoreCreditRedemption`,
+`action: REDEEMED`), consistent with every other state-changing action in this system.
