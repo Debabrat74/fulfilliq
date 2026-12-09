@@ -300,3 +300,26 @@ rather than what was guessed.
 **Where it showed up here:** `docs/02-architecture/NFR.md`'s capacity/resource-footprint
 section explicitly flags its own RAM table as an unverified planning estimate, with the
 Phase 4 validation step named directly in the document rather than left implicit.
+
+### A13. Packages, pip, and PyPI — where third-party code actually comes from
+**Concept:** The dependencies listed in `backend/requirements.txt` (FastAPI, SQLAlchemy,
+Alembic, the Anthropic and Stripe SDKs, and so on) are called **packages** or
+**libraries** — a different concept from a Cowork "plugin," even though the words sound
+alike. The three pieces fit together like this: `requirements.txt` is the project's
+shopping list (what's needed, and which exact version); **pip** is the ordering/installer
+tool; **PyPI** (the Python Package Index) is the actual online registry/warehouse where
+people publish reusable Python code for anyone to use — the same role npm plays for
+Node.js, just under a different name. Running `pip install -r requirements.txt` is the one
+moment that needs internet access: pip reaches out to PyPI, downloads each package's real
+code, and installs it into the local Python environment (a folder called `site-packages`).
+After that, the code is sitting on the machine — `import fastapi` works completely offline
+from then on, no network needed at runtime.
+**Why it matters:** this is the same package-manager-plus-registry pattern behind almost
+every modern language (pip/PyPI for Python, npm/the npm registry for JavaScript, and so
+on), so recognizing the shape of it once — a manifest file, an installer tool, an online
+registry, a local install step that's the only part needing network access — transfers
+directly to reading about any other language's dependency system later.
+**Where it showed up here:** `backend/requirements.txt`, reviewed and extended with
+alembic/httpx/pytest while scaffolding Phase 3 — and the plain `pip install -r
+requirements.txt` command that turns that file into actually-installed code on the user's
+own machine.
