@@ -1,0 +1,40 @@
+"""Centralized settings, read from environment variables (see .env.example
+at the backend root).
+
+Using pydantic-settings instead of os.environ.get() scattered through the
+codebase means every setting is declared once, has a type, and the app
+fails fast at startup if something required is missing or the wrong shape
+-- rather than crashing later, deep inside a request, with a confusing
+error far from the actual cause.
+"""
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # Database -- ADR-002: SQLite for dev, Postgres for production.
+    # Swapping this one value is what "the same model code targets either
+    # database" (ADR-002's whole point) actually looks like in practice.
+    database_url: str = "sqlite:///./fulfilliq_dev.db"
+
+    # Claude API -- the Claim Interpreter's only external dependency.
+    anthropic_api_key: str = ""
+
+    # Stripe -- ADR-003: test mode, real API calls, fake money.
+    stripe_api_key: str = ""
+
+    # Mock Loyalty service -- ADR-004: a separate container, called over
+    # real HTTP, not an in-process function.
+    loyalty_service_url: str = "http://localhost:8001"
+
+    # Policy Engine defaults. These are only a fallback for local dev
+    # before the database has PolicyConfig rows seeded -- the real,
+    # tunable-without-a-deploy values live in that table, not here.
+    # See data-model.md and ADR-001.
+    refund_auto_max_count_90d: int = 6
+    refund_auto_max_amount_90d: float = 300.0
+    complaint_rate_limit_per_day: int = 10
+
+
+settings = Settings()
