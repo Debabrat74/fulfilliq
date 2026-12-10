@@ -9,7 +9,7 @@ from decimal import Decimal
 from sqlalchemy import ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, generate_id
+from app.models.base import Base, generate_id, utcnow
 
 
 class Complaint(Base):
@@ -21,7 +21,7 @@ class Complaint(Base):
     # 90-day frequency query (Policy Engine) doesn't need a join every time.
     customer_id: Mapped[str] = mapped_column(ForeignKey("customers.id"))
     raw_text: Mapped[str]
-    submitted_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)  # start the clock
+    submitted_at: Mapped[datetime] = mapped_column(default=utcnow)  # start the clock
     # PENDING / AUTO_RESOLVED / ESCALATED / HUMAN_RESOLVED
     status: Mapped[str] = mapped_column(default="PENDING")
     resolved_by: Mapped[str | None] = mapped_column(default=None)  # AGENT / HUMAN
@@ -59,7 +59,7 @@ class Resolution(Base):
     approved_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), default=None)
     flagged_false_positive: Mapped[bool] = mapped_column(default=False)  # set during Trust & Safety audit
     flagged_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), default=None)
-    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
     completed_at: Mapped[datetime | None] = mapped_column(default=None)  # actual stop-the-clock timestamp
 
     claim: Mapped["Claim"] = relationship(back_populates="resolution")

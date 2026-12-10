@@ -6,6 +6,7 @@ instead of "1". This makes every ID self-describing (obviously a customer,
 an order, a claim, etc.) without needing to know which table it came from.
 """
 import uuid
+from datetime import datetime, timezone
 
 from sqlalchemy.orm import DeclarativeBase
 
@@ -24,3 +25,15 @@ def generate_id(prefix: str) -> str:
     being collision-safe at this project's scale.
     """
     return f"{prefix}_{uuid.uuid4().hex[:12]}"
+
+
+def utcnow() -> datetime:
+    """Current time in UTC, timezone-aware.
+
+    Replaces the now-deprecated datetime.utcnow(), which returned a
+    timestamp that silently had no timezone attached -- easy to mix up
+    with timezone-aware timestamps elsewhere without warning. Every
+    model's timestamp default (created_at, submitted_at, etc.) uses
+    this instead of calling datetime.utcnow() directly.
+    """
+    return datetime.now(timezone.utc)

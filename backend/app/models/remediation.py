@@ -10,7 +10,7 @@ from datetime import datetime
 from sqlalchemy import ForeignKey, JSON
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base, generate_id
+from app.models.base import Base, generate_id, utcnow
 
 
 class User(Base):
@@ -20,7 +20,7 @@ class User(Base):
     email: Mapped[str]
     role: Mapped[str]  # CS_AGENT / TRUST_SAFETY / ADMIN
     auth_ref: Mapped[str]  # hashed password or SSO reference
-    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
 class StoreCreditRedemption(Base):
@@ -43,7 +43,7 @@ class RefundRequest(Base):
     stripe_refund_id: Mapped[str | None] = mapped_column(default=None)
     idempotency_key: Mapped[str]
     status: Mapped[str]  # PENDING / CONFIRMED / FAILED
-    requested_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+    requested_at: Mapped[datetime] = mapped_column(default=utcnow)
     confirmed_at: Mapped[datetime | None] = mapped_column(default=None)
 
 
@@ -54,7 +54,7 @@ class LoyaltyCreditLog(Base):
     resolution_id: Mapped[str] = mapped_column(ForeignKey("resolutions.id"))
     points_requested: Mapped[int]
     external_confirmation_id: Mapped[str | None] = mapped_column(default=None)
-    requested_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+    requested_at: Mapped[datetime] = mapped_column(default=utcnow)
     confirmed_at: Mapped[datetime | None] = mapped_column(default=None)
 
 
@@ -75,7 +75,7 @@ class AuditLogEntry(Base):
     after_state: Mapped[dict | None] = mapped_column(JSON, default=None)
     related_customer_id: Mapped[str | None] = mapped_column(ForeignKey("customers.id"), default=None)
     related_order_id: Mapped[str | None] = mapped_column(ForeignKey("orders.id"), default=None)
-    occurred_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+    occurred_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
 class PolicyConfig(Base):
@@ -87,4 +87,4 @@ class PolicyConfig(Base):
     key: Mapped[str]
     value: Mapped[str]
     updated_by: Mapped[str] = mapped_column(ForeignKey("users.id"))
-    updated_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow)

@@ -9,7 +9,7 @@ from decimal import Decimal
 from sqlalchemy import ForeignKey, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, generate_id
+from app.models.base import Base, generate_id, utcnow
 
 
 class Customer(Base):
@@ -18,7 +18,7 @@ class Customer(Base):
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: generate_id("cust"))
     loyalty_membership_id: Mapped[str | None] = mapped_column(default=None)
     email: Mapped[str]
-    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
     orders: Mapped[list["Order"]] = relationship(back_populates="customer")
 
@@ -34,8 +34,8 @@ class Order(Base):
     status: Mapped[str]
     promised_at: Mapped[datetime | None] = mapped_column(default=None)
     total_amount: Mapped[Decimal]
-    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
 
     customer: Mapped["Customer"] = relationship(back_populates="orders")
     events: Mapped[list["OrderEvent"]] = relationship(back_populates="order")
