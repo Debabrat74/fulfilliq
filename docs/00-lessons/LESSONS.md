@@ -323,3 +323,31 @@ directly to reading about any other language's dependency system later.
 alembic/httpx/pytest while scaffolding Phase 3 — and the plain `pip install -r
 requirements.txt` command that turns that file into actually-installed code on the user's
 own machine.
+
+### A14. An exact version pin is a bet that the world won't change under it
+**Concept:** This is the second time in this project that `pip install` has broken on an
+exact-pinned package (`pydantic==2.10.4` first, now `sqlalchemy==2.0.36`) for the exact same
+underlying reason: the pin was written before a brand-new Python version (3.15.2, in this
+case) existed, so the pinned release has no code path for handling that Python version's
+internals. The first time, it showed up as a failed *compile* (`pydantic-core` trying and
+failing to build from source). The second time, it showed up as a runtime `TypeError` deep
+inside SQLAlchemy's own type-hint-parsing code — a different-looking failure, but the same
+root cause: pin predates the Python version. Confirmed from SQLAlchemy's own changelog that
+version 2.0.52 (released after 2.0.36) is the first to say "Python 3.15 is now supported and
+tested" — not a guess, a documented fact from the maintainer.
+**Why it matters:** an exact pin (`==2.0.36`) is really a snapshot claim — "this exact
+combination of package-version and everything-around-it worked, once, at the moment someone
+wrote it down." It says nothing about whether it still works on a newer runtime. Being on
+the newest Python release (3.15, likely released only weeks before this project started)
+makes this friction more likely, not less — brand-new runtimes are exactly where library
+maintainers haven't finished catching up yet. The practical pattern that's now shown up
+twice: when an install or import fails right after upgrading something fundamental (Python
+itself), suspect the pin's age before suspecting the code — check the library's own release
+notes for when support for that runtime was actually added, then loosen to a floor (`>=`)
+at that version rather than guessing at a number.
+**Where it showed up here:** `backend/requirements.txt`'s `sqlalchemy==2.0.36` pin, which
+failed with `TypeError: descriptor '__getitem__' requires a 'typing.Union' object but
+received a 'tuple'` the moment the real `Mapped[str | None]`-style model classes
+(`models/order.py`, `models/claim.py`, `models/remediation.py`) were imported on the user's
+actual Python 3.15.2 — changed to `sqlalchemy>=2.0.52`, confirmed fixed by re-running the
+same import and seeing all 12 real table names print back correctly.
