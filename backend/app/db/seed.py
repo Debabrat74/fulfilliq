@@ -6,7 +6,7 @@ This is NOT how the app creates data in real use -- customers place real
 orders, events come from real fulfillment systems, and complaints come
 from real customers. This script exists purely so there's something to
 look at and query against while building and testing the rest of the
-app, instead of staring at 12 empty tables.
+app, instead of staring at 13 empty tables.
 
 Covers one example of each of the three remediation types (per the
 issue_type -> remediation_type table in data-model.md):
@@ -24,6 +24,7 @@ from decimal import Decimal
 from app.db.session import SessionLocal
 from app.models import (
     Claim,
+    Item,
     Complaint,
     Customer,
     Order,
@@ -55,6 +56,65 @@ def seed() -> None:
                 PolicyConfig(key="complaint_rate_limit_per_day", value="10", updated_by=admin.id),
             ]
         )
+
+        # --- Item catalog (added in Phase 3 -- see models/catalog.py) -----
+        # 10 perishable + 10 non-perishable items with mock grocery prices.
+        # The Policy Engine looks these up by sku to decide a resolution's
+        # dollar amount -- deterministically, from real reference data,
+        # never guessed or left to the LLM (see threat-model.md Threat 4).
+        catalog_rows = [
+            # -- Perishable (10) --
+            Item(sku="SKU-MILK-2PCT", name="2% Milk, 1 Gallon",
+                 unit_price=Decimal("4.49"), is_perishable=True),
+            Item(sku="SKU-MILK-SKIM", name="Skim Milk, 1 Gallon",
+                 unit_price=Decimal("4.29"), is_perishable=True),
+            Item(sku="SKU-EGGS-DOZEN", name="Large Eggs, Dozen",
+                 unit_price=Decimal("4.99"), is_perishable=True),
+            Item(sku="SKU-CHICKEN-BREAST", name="Boneless Chicken Breast, 1 lb",
+                 unit_price=Decimal("5.49"), is_perishable=True),
+            Item(sku="SKU-GRND-BEEF", name="Ground Beef 80/20, 1 lb",
+                 unit_price=Decimal("6.29"), is_perishable=True),
+            Item(sku="SKU-STRAWBERRY", name="Strawberries, 1 lb",
+                 unit_price=Decimal("3.99"), is_perishable=True),
+            Item(sku="SKU-SPINACH-BAG", name="Baby Spinach, 5 oz bag",
+                 unit_price=Decimal("3.49"), is_perishable=True),
+            Item(sku="SKU-YOGURT-GRK", name="Greek Yogurt, 32 oz",
+                 unit_price=Decimal("5.99"), is_perishable=True),
+            Item(sku="SKU-DELI-TURKEY", name="Sliced Deli Turkey, 1 lb",
+                 unit_price=Decimal("7.99"), is_perishable=True),
+            Item(sku="SKU-ICE-CREAM", name="Vanilla Ice Cream, 1.5 qt",
+                 unit_price=Decimal("4.99"), is_perishable=True),
+            # -- Non-perishable (10) --
+            Item(sku="SKU-CHIPS-BAG", name="BBQ Potato Chips, Family Size",
+                 unit_price=Decimal("3.49"), is_perishable=False),
+            Item(sku="SKU-CEREAL-BOX", name="Whole Grain Cereal, 18 oz",
+                 unit_price=Decimal("4.79"), is_perishable=False),
+            Item(sku="SKU-PASTA-BOX", name="Pasta, 16 oz",
+                 unit_price=Decimal("1.99"), is_perishable=False),
+            Item(sku="SKU-RICE-BAG", name="White Rice, 5 lb",
+                 unit_price=Decimal("4.49"), is_perishable=False),
+            Item(sku="SKU-CANNED-SOUP", name="Canned Soup, 10.5 oz",
+                 unit_price=Decimal("2.29"), is_perishable=False),
+            Item(sku="SKU-PEANUT-BUTTER", name="Peanut Butter, 16 oz",
+                 unit_price=Decimal("3.99"), is_perishable=False),
+            Item(sku="SKU-COFFEE-BAG", name="Ground Coffee, 12 oz",
+                 unit_price=Decimal("8.99"), is_perishable=False),
+            Item(sku="SKU-PAPER-TOWEL", name="Paper Towels, 6-pack",
+                 unit_price=Decimal("9.99"), is_perishable=False),
+            Item(sku="SKU-SODA-12PK", name="Soda, 12-pack cans",
+                 unit_price=Decimal("6.49"), is_perishable=False),
+            Item(sku="SKU-GRANOLA-BAR", name="Granola Bars, 8-pack",
+                 unit_price=Decimal("3.99"), is_perishable=False),
+        ]
+        db.add_all(catalog_rows)
+        db.flush()
+
+        # A couple of realistic substitution pairings (most items don't
+        # have one -- these are the exceptions, not the rule).
+        by_sku = {item.sku: item for item in catalog_rows}
+        by_sku["SKU-MILK-2PCT"].commonly_substituted_with = "SKU-MILK-SKIM"
+        by_sku["SKU-CEREAL-BOX"].commonly_substituted_with = "SKU-GRANOLA-BAR"
+        db.flush()
 
         # --- Customers -------------------------------------------------
         jane = Customer(email="jane.doe@example.com", loyalty_membership_id="LOY100234")
@@ -141,7 +201,9 @@ def seed() -> None:
         db.add_all(
             [
                 Resolution(
-                    claim_id=clm1.id, remediation_type="LOYALTY_POINTS", amount=Decimal("5.00"),
+                    # $4.49 -- the catalog price of SKU-MILK-2PCT, the
+                    # originally-ordered item this claim is about.
+                    claim_id=clm1.id, remediation_type="LOYALTY_POINTS", amount=Decimal("4.49"),
                     autonomy_tier="AUTO", status="AUTO_APPROVED", completed_at=utcnow(),
                 ),
                 Resolution(
@@ -157,8 +219,8 @@ def seed() -> None:
 
         db.commit()
         print(
-            "Seeded: 3 users, 3 policy configs, 2 customers, 3 orders, "
-            "4 order events, 3 complaints, 3 claims, 3 resolutions."
+            "Seeded: 3 users, 3 policy configs, 20 catalog items, 2 customers, "
+            "3 orders, 4 order events, 3 complaints, 3 claims, 3 resolutions."
         )
     finally:
         db.close()
