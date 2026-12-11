@@ -1,14 +1,52 @@
 # FulfillIQ — Data Model (ERD)
 
-**Phase:** 2 — Architecture
-**Diagram type:** Entity-relationship model, split into three chunks for readability. Source
-files: `erd-chunk1.mmd`, `erd-chunk2.mmd`, `erd-chunk3.mmd`; rendered SVGs alongside each.
+**Phase:** 2 — Architecture (13th table, Chunk 0, added during Phase 3 implementation --
+see its own note below)
+**Diagram type:** Entity-relationship model, split into four chunks for readability. Source
+files: `erd-chunk0.mmd`, `erd-chunk1.mmd`, `erd-chunk2.mmd`, `erd-chunk3.mmd`; rendered SVGs
+alongside each.
 
 All primary keys use **prefixed string IDs** (e.g. `cust_4f8a2c91b3d7`), not plain integers —
 generated as `f"{prefix}_{uuid4().hex[:12]}"` in application code. This makes every ID
 self-describing at a glance (obviously a customer, an order, a claim, etc.) without needing
 to know which table it came from, and removes any ambiguity between tables that would
 otherwise all just say `id`.
+
+## Chunk 0 — Item catalog (added in Phase 3, not part of the original 12)
+
+```mermaid
+erDiagram
+    ITEM ||--o| ITEM : "commonly substituted with"
+
+    ITEM {
+        string id PK "itm_<12 hex chars>"
+        string sku UK "matched by value against OrderEvent.item_sku / Claim.item_sku -- not a hard FK"
+        string name
+        decimal unit_price
+        boolean is_perishable
+        string commonly_substituted_with FK "references ITEM.sku, nullable -- most items have none"
+    }
+```
+
+**Why this table exists, and why it wasn't here from the start:** while building the
+Policy Engine in Phase 3, it became clear this data model had no way to answer "how many
+dollars does this resolution refund?" -- `Order.total_amount` is only the whole order's
+total, and no table stored a per-item price. Rather than inventing a flat dollar amount per
+`issue_type` (the same refund regardless of whether the item was a $2 apple or a $50
+steak -- simple, but economically meaningless, and hard to defend if anyone asked how the
+number was chosen), this table gives every item a real mock price, looked up by `sku`.
+
+`sku` is matched by *value* against the `item_sku` columns on `OrderEvent` and `Claim` --
+deliberately not a hard foreign key. Those two columns were designed in Phase 2, before
+this table existed, to hold whatever SKU string a channel system reports (see Chunk 1's
+note on `OrderEvent.event_payload`); retrofitting a real FK onto them for a table that's
+reference/lookup data, not part of the order timeline itself, wasn't worth the coupling.
+This is the same looser-reference pattern Chunk 3 already uses for
+`AuditLogEntry.entity_type`/`entity_id`.
+
+Seeded with 20 items (10 perishable, 10 non-perishable) and two realistic substitution
+pairings (`SKU-MILK-2PCT` ↔ `SKU-MILK-SKIM`, `SKU-CEREAL-BOX` ↔ `SKU-GRANOLA-BAR`) --
+most items have no substitution pairing at all, which is the normal case.
 
 ## Chunk 1 — Core order & aggregation
 

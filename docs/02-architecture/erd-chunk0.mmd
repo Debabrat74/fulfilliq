@@ -1,0 +1,11 @@
+erDiagram
+    ITEM ||--o| ITEM : "commonly substituted with"
+
+    ITEM {
+        string id PK "itm_<12 hex chars>"
+        string sku UK "matched by value against OrderEvent.item_sku / Claim.item_sku -- not a hard FK"
+        string name
+        decimal unit_price
+        boolean is_perishable
+        string commonly_substituted_with FK "references ITEM.sku, nullable -- most items have none"
+    }
