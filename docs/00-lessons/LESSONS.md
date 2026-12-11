@@ -390,3 +390,44 @@ documented-but-unenforced lookups, when forcing referential integrity would figh
 what the data is actually supposed to represent.
 **Where it showed up here:** `backend/app/models/catalog.py`'s own docstring documents this
 choice directly, rather than leaving it to be rediscovered by reading the migration later.
+
+### B15. An escalated decision should still come with a proposed answer
+**Concept:** When the Policy Engine escalates a claim (failed corroboration, or over a
+90-day cap), it still computes and saves a full proposed `Resolution` — the remediation
+type and dollar amount — just with `status = PENDING_HUMAN_APPROVAL` instead of
+`AUTO_APPROVED`. It would have been simpler to escalate with nothing computed yet (no
+`Resolution` row at all, just "a human needs to look at this"), but `api-contract.md`'s own
+example of `GET /v1/ops/queue` shows every queued item already carrying a proposed
+`remediation_type`/`amount` for the agent to approve or reject — not a blank form the agent
+fills in from scratch.
+**Why it matters:** this is a real product-design choice with a real efficiency
+consequence, not just an implementation detail. An agent reviewing an escalation queue can
+work far faster clicking "approve" or "reject" on a pre-filled proposal than if every
+single escalated item required them to look up the item's price and figure out the right
+remediation type by hand. The one case where this isn't possible — the item has no catalog
+price at all — is exactly where no proposal can be built, so that one case alone skips
+creating a `Resolution` and escalates the complaint directly instead.
+**Where it showed up here:** `evaluate_claim()` in `policy_engine.py` always computes
+`remediation_type` and `amount` before checking corroboration or the 90-day caps, and only
+the two decision branches (not corroborated, over a cap) change `status` to
+`PENDING_HUMAN_APPROVAL` rather than skipping the computation entirely.
+
+### A16. "Fail closed" is a pattern to repeat consistently, not a one-off fix
+**Concept:** Threat 5 in `threat-model.md` established one specific rule — if the Claim
+Interpreter's LLM output is malformed, don't crash and don't guess, escalate to a human
+instead. Building the Policy Engine surfaced two more places that same shape of problem can
+occur, that weren't anticipated when Threat 5 was written: an `issue_type` the fixed
+mapping table doesn't recognize, and an `item_sku` with no catalog entry at all. Both get
+handled exactly the same way — log an `AuditLogEntry` explaining what was missing, return
+`None` instead of raising an exception, and let the caller (`evaluate_complaint`) route the
+complaint to a human.
+**Why it matters:** a named principle like "fail closed" isn't a single line of code to
+write once — it's a stance to apply every time a new place to fail is discovered, including
+ones nobody wrote down in advance. The alternative (a bare `dict[key]` lookup that raises
+`KeyError` the one time the input isn't what was expected) is exactly the kind of thing that
+looks fine in every test that was thought to write, and then breaks in production on the
+first input nobody thought of.
+**Where it showed up here:** `policy_engine.py`'s `evaluate_claim()` — both the
+`REMEDIATION_TYPE_BY_ISSUE.get(...)` and the catalog `Item` lookup use `.get()`/`None`-checks
+and an audit-logged early return, never a bare dictionary index or an unguarded assumption
+that a row exists.
