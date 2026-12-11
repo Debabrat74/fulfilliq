@@ -351,3 +351,42 @@ received a 'tuple'` the moment the real `Mapped[str | None]`-style model classes
 (`models/order.py`, `models/claim.py`, `models/remediation.py`) were imported on the user's
 actual Python 3.15.2 — changed to `sqlalchemy>=2.0.52`, confirmed fixed by re-running the
 same import and seeing all 12 real table names print back correctly.
+
+### B14. A design doc can look complete and still skip "how does this number get computed"
+**Concept:** Phase 2's `data-model.md` and `api-contract.md` both looked finished — 13
+tables (well, 12 at the time) fully specified, example API responses showing a resolution
+with a concrete dollar amount like `"amount": 4.99`. But nothing anywhere actually defined
+*how* that number gets calculated. It only surfaced as a real gap once Phase 3 tried to
+write the Policy Engine and needed to produce an actual `amount` for an actual claim — at
+which point there was genuinely no data in the schema to compute it from (`Order.total_amount`
+is the whole order, not any one item's price).
+**Why it matters:** an architecture review can pass every box on a checklist (all entities
+defined, all endpoints documented, example payloads included) while still hiding a gap
+like this, because example payloads make up plausible-looking numbers without anyone
+having to justify where they came from. The way this kind of gap actually gets caught isn't
+re-reading the doc harder — it's trying to implement the logic for real and hitting the
+exact point where you'd have to write `amount = ???` with nothing real to put there. This is
+the same shape as the store-credit gap caught earlier in Phase 2, and the capacity-estimate
+lesson (A12): documents don't self-verify, implementation does.
+**Where it showed up here:** adding the `items` catalog table (Chunk 0 in `data-model.md`,
+`backend/app/models/catalog.py`) mid-Phase-3, once building the Policy Engine made the gap
+impossible to paper over — rather than inventing a flat per-issue-type amount, which would
+have been economically meaningless and hard to defend if asked how the number was chosen.
+
+### A15. Reference/lookup data doesn't always need a hard foreign key
+**Concept:** The new `items` table's `sku` column is matched by *value* against
+`OrderEvent.item_sku` and `Claim.item_sku` — not a real foreign-key constraint pointing at
+`items.sku`. A hard FK would mean the database itself refuses to save an `OrderEvent` whose
+`item_sku` doesn't exist in `items` yet; matching by value just means the lookup *works*
+when a matching row exists, and returns nothing if it doesn't, with no constraint enforced.
+**Why it matters:** `item_sku` on `OrderEvent` and `Claim` was designed in Phase 2 to hold
+"whatever SKU string a channel system reports" — free-form, no catalog assumed yet. Forcing
+a real FK onto those two columns now, retroactively, would mean every seeded event needs a
+pre-existing catalog row before it can exist at all, which is backwards for data that's
+meant to represent "whatever the real world sent us," imperfect or not. This is exactly the
+same tradeoff `AuditLogEntry.entity_type`/`entity_id` already made in Phase 2 (a deliberate,
+named choice there, not an oversight) — some relationships in a schema are better left as
+documented-but-unenforced lookups, when forcing referential integrity would fight against
+what the data is actually supposed to represent.
+**Where it showed up here:** `backend/app/models/catalog.py`'s own docstring documents this
+choice directly, rather than leaving it to be rediscovered by reading the migration later.
