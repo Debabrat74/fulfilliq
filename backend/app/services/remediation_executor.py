@@ -90,7 +90,7 @@ def _execute_refund(db: Session, *, resolution: Resolution, order: Order, compla
     resolution.status = "COMPLETED"
     resolution.completed_at = utcnow()
     _log(db, complaint=complaint, resolution=resolution, action="COMPLETED",
-         reasoning=f"Stripe refund {refund.id} confirmed for ${resolution.amount}.")
+         reasoning=f"Stripe refund {refund.id} confirmed for ${resolution.amount:.2f}.")
 
 
 def _execute_loyalty_points(db: Session, *, resolution: Resolution, customer: Customer, complaint: Complaint) -> None:

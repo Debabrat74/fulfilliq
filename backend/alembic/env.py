@@ -55,6 +55,11 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        # SQLite can't ALTER COLUMN directly -- batch mode has Alembic
+        # recreate the table under the hood instead, which is required
+        # for any migration that changes a column's type (not just adds
+        # one), e.g. the Numeric(10, 2) precision fix.
+        render_as_batch=True,
     )
 
     with context.begin_transaction():
@@ -78,7 +83,8 @@ def run_migrations_online() -> None:
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata
+            connection=connection, target_metadata=target_metadata,
+            render_as_batch=True,
         )
 
         with context.begin_transaction():

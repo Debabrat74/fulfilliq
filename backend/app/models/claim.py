@@ -6,7 +6,7 @@ Complaint --(decomposes into)--> Claim --(resolves to)--> Resolution.
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey
+from sqlalchemy import ForeignKey, Numeric
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, generate_id, utcnow
@@ -52,7 +52,7 @@ class Resolution(Base):
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: generate_id("res"))
     claim_id: Mapped[str] = mapped_column(ForeignKey("claims.id"), unique=True)
     remediation_type: Mapped[str]  # LOYALTY_POINTS / STORE_CREDIT / REFUND
-    amount: Mapped[Decimal]
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))  # see order.py's note on precision
     autonomy_tier: Mapped[str]  # AUTO / CAPPED_AUTO / HUMAN_GATED
     # AUTO_APPROVED / PENDING_HUMAN_APPROVAL / APPROVED_BY_HUMAN / REJECTED / COMPLETED / FAILED
     status: Mapped[str]

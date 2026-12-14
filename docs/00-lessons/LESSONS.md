@@ -431,3 +431,31 @@ first input nobody thought of.
 `REMEDIATION_TYPE_BY_ISSUE.get(...)` and the catalog `Item` lookup use `.get()`/`None`-checks
 and an audit-logged early return, never a bare dictionary index or an unguarded assumption
 that a row exists.
+
+### A17. "It's money, so use Decimal" isn't the whole fix -- the column needs a scale too
+**Concept:** Every money field in this project (`Order.total_amount`, `Resolution.amount`,
+`Item.unit_price`) was already declared as `Mapped[Decimal]` in Python, which felt like
+doing the right thing -- `Decimal` instead of `float` is the textbook advice for money. But
+the actual audit log still printed `"confirmed for $4.9900000000"` instead of `"$4.99"`.
+The real cause: SQLite has no native fixed-point decimal storage type at all. Every numeric
+column (declared `NUMERIC`, `NUMERIC(10,2)`, or otherwise) that holds a non-whole number
+gets stored as a 64-bit floating-point `REAL` under SQLite's type-affinity rules -- so
+`Decimal("4.99")` went in, but a `float` approximation of 4.99 (which isn't exactly
+representable in binary floating point) is what actually sat in the database file.
+**Why it matters:** picking the "right" Python type is necessary but not sufficient --
+the actual storage engine underneath can quietly undo it. The real fix isn't a different
+Python type, it's declaring `Numeric(10, 2)` (precision and *scale*) explicitly on the
+column. That scale is what tells SQLAlchemy to round a value back to 2 decimal places the
+moment it's read out of the database, which is what actually erases the floating-point
+noise -- not a storage-format change (SQLite stores it the same way either way), a
+read-time correction. This is also exactly the kind of bug that's easy to miss in a demo
+with clean round numbers and only shows up once a real pipeline (the Policy Engine reading
+real catalog prices, doing real arithmetic) exercises it for real.
+**Where it showed up here:** caught by actually reading the real audit log text after a
+live run of the Policy Engine + Remediation Executor against real seeded data -- not by
+code review, and not by the unit tests either (which only asserted exact Decimal equality
+on values that happened to round-trip cleanly in-memory, never through a commit to a real
+SQLite file). Fixed in `models/order.py`, `models/claim.py`, and `models/catalog.py` by
+declaring `Numeric(10, 2)` explicitly, plus hardening every place a dollar amount gets
+written into human-readable text (`policy_engine.py`, `remediation_executor.py`) to format
+with `:.2f` regardless, as a second line of defense.

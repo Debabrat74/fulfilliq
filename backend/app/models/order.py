@@ -6,7 +6,7 @@ Customer --(places)--> Order --(generates)--> OrderEvent.
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, JSON
+from sqlalchemy import ForeignKey, JSON, Numeric
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, generate_id, utcnow
@@ -33,7 +33,12 @@ class Order(Base):
     channel: Mapped[str]
     status: Mapped[str]
     promised_at: Mapped[datetime | None] = mapped_column(default=None)
-    total_amount: Mapped[Decimal]
+    # Numeric(10, 2) explicitly -- without a declared precision/scale,
+    # SQLite stores this as a floating-point REAL, not fixed-point
+    # decimal, which can introduce tiny representation errors in a
+    # column that's supposed to be exact money (caught when an audit
+    # log line printed "$4.9900000000" instead of "$4.99").
+    total_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     # The real (test-mode) Stripe PaymentIntent that originally paid for
     # this order -- added when building the Remediation Executor, which
     # needs a real payment to refund against (ADR-003: genuine Stripe API

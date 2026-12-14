@@ -223,13 +223,13 @@ def evaluate_claim(db: Session, claim: Claim) -> Resolution | None:
         status = "PENDING_HUMAN_APPROVAL"
         reasoning = (
             f"Customer's trailing-90-day {remediation_type} total would reach "
-            f"${total_90d + amount} (cap: ${max_amount}) -- over dollar cap. Routed to human."
+            f"${total_90d + amount:.2f} (cap: ${max_amount:.2f}) -- over dollar cap. Routed to human."
         )
     else:
         status = "AUTO_APPROVED"
         reasoning = (
             f"Corroborated ({corroboration_reason}). Customer at {count_90d}/{max_count} count, "
-            f"${total_90d + amount}/${max_amount} trailing 90-day total -- within caps. Auto-approved."
+            f"${total_90d + amount:.2f}/${max_amount:.2f} trailing 90-day total -- within caps. Auto-approved."
         )
 
     resolution = Resolution(

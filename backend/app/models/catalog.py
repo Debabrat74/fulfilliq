@@ -20,7 +20,7 @@ timeline itself.
 """
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey
+from sqlalchemy import ForeignKey, Numeric
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, generate_id
@@ -32,7 +32,7 @@ class Item(Base):
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: generate_id("itm"))
     sku: Mapped[str] = mapped_column(unique=True)
     name: Mapped[str]
-    unit_price: Mapped[Decimal]
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))  # see order.py's note on precision
     is_perishable: Mapped[bool]
     # A common substitution pairing (e.g. 2% milk <-> skim milk), if one
     # exists for this item. Self-referential, by sku (see docstring above
