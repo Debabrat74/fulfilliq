@@ -459,3 +459,35 @@ SQLite file). Fixed in `models/order.py`, `models/claim.py`, and `models/catalog
 declaring `Numeric(10, 2)` explicitly, plus hardening every place a dollar amount gets
 written into human-readable text (`policy_engine.py`, `remediation_executor.py`) to format
 with `:.2f` regardless, as a second line of defense.
+
+### A18. "Approved" and "executed" are different states -- don't let one component set a timestamp that belongs to the other
+**Concept:** The Policy Engine originally set `Resolution.completed_at = utcnow()` the
+instant it decided `AUTO_APPROVED`. That's wrong -- approval is a decision, execution is an
+action, and they can fail independently (a resolution can be approved and then fail to
+execute if Stripe is down, say). Caught and fixed before building the Remediation Executor,
+by removing that kwarg from `evaluate_claim()`'s `Resolution(...)` construction so only the
+component that actually moves money ever sets the "completed" timestamp.
+**Why it matters:** this is the same separation-of-duties principle already named in
+`threat-model.md` (Threat 4), but showing up as a subtle field-ownership bug rather than a
+big architectural question -- a reminder that "which component should decide this?"
+questions don't stop at the big design decisions, they recur at the level of "which
+component is allowed to write this specific field."
+**Where it showed up here:** `policy_engine.py`'s `evaluate_claim()` no longer sets
+`completed_at` under any circumstance; only `remediation_executor.py`'s `_execute_refund`,
+`_execute_loyalty_points`, and `_execute_store_credit` set it, and only on confirmed success.
+
+### B16. A refund step in a design doc can hide an undiscovered dependency on another system's state
+**Concept:** `threat-model.md` and `api-contract.md` both specified "refund via Stripe," but
+nothing in the design traced that a refund has to reference *which original Stripe payment*
+it's refunding against -- so when the Remediation Executor was actually built, there was no
+`stripe_payment_intent_id` anywhere in the data model to refund against. Fixed by adding
+that field to `Order` and generating real test-mode Stripe PaymentIntents at seed time.
+**Why it matters:** a design document can name the right external system without tracing the
+full data dependency that system requires to actually be called. This is the same shape as
+B14 (the item catalog pricing gap) -- the fix is always the same: build the thing for real
+and let a missing dependency surface itself, rather than assuming "we said Stripe" means the
+integration is actually fully specified.
+**Where it showed up here:** `models/order.py` (`stripe_payment_intent_id` column),
+migration `5f36dc548555`, and `db/seed.py`'s `_create_test_payment_intent()`, which creates a
+real Stripe test-mode PaymentIntent per seeded order so the Remediation Executor has a real
+payment to refund against.
