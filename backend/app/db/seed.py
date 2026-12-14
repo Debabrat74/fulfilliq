@@ -21,6 +21,9 @@ fulfilliq_dev.db and re-run `alembic upgrade head` first.
 from datetime import timedelta
 from decimal import Decimal
 
+import stripe
+
+from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models import (
     Claim,
@@ -30,10 +33,40 @@ from app.models import (
     Order,
     OrderEvent,
     PolicyConfig,
-    Resolution,
     User,
 )
 from app.models.base import utcnow
+from app.services.policy_engine import evaluate_complaint
+from app.services.remediation_executor import execute_resolution
+
+stripe.api_key = settings.stripe_api_key
+
+
+def _create_test_payment_intent(amount: Decimal) -> str:
+    """Creates and confirms a REAL Stripe test-mode PaymentIntent for the
+    given amount, using Stripe's built-in test card token ("pm_card_visa"
+    -- no real card details needed; this only works at all with a
+    test-mode secret key). Returns the PaymentIntent's id (e.g. "pi_3Qx...").
+
+    This is what lets the Remediation Executor later issue a real Stripe
+    refund against something that actually exists in Stripe's sandbox,
+    instead of refunding a made-up ID that was never charged -- per
+    ADR-003's whole point (genuine Stripe API calls, not a faked gateway).
+    """
+    try:
+        intent = stripe.PaymentIntent.create(
+            amount=int(amount * 100),  # Stripe wants the smallest currency unit (cents)
+            currency="usd",
+            payment_method="pm_card_visa",
+            payment_method_types=["card"],
+            confirm=True,
+        )
+    except Exception as exc:
+        raise RuntimeError(
+            f"Stripe call failed: {exc}. Check that STRIPE_API_KEY in your .env is set "
+            "to a real Stripe test-mode secret key (starts with sk_test_)."
+        ) from exc
+    return intent.id
 
 
 def seed() -> None:
@@ -139,6 +172,12 @@ def seed() -> None:
         db.add_all([order1, order2, order3])
         db.flush()
 
+        # Real Stripe test-mode payments, one per order -- what the
+        # Remediation Executor will later actually refund against.
+        for order in (order1, order2, order3):
+            order.stripe_payment_intent_id = _create_test_payment_intent(order.total_amount)
+        db.flush()
+
         # --- Order events (the real-world facts the Policy Engine will
         # check complaints against -- see threat-model.md's corroboration
         # mapping) -----------------------------------------------------
@@ -181,46 +220,42 @@ def seed() -> None:
         db.flush()
 
         # --- Claims (one per complaint here, for simplicity) --------------
+        # corroborated is left at its default (False) here -- evaluate_complaint
+        # computes the real value below, exactly as it would for a live complaint.
         clm1 = Claim(
             complaint_id=cmp1.id, item_sku="SKU-MILK-2PCT", issue_type="BAD_SUBSTITUTION",
-            matched_event_id=evt_substituted.id, match_confidence=0.94, corroborated=True,
+            matched_event_id=evt_substituted.id, match_confidence=0.94,
         )
         clm2 = Claim(
             complaint_id=cmp2.id, item_sku="SKU-EGGS-DOZEN", issue_type="DAMAGED",
-            matched_event_id=evt_damaged.id, match_confidence=0.88, corroborated=True,
+            matched_event_id=evt_damaged.id, match_confidence=0.88,
         )
         clm3 = Claim(
             complaint_id=cmp3.id, item_sku="SKU-CHIPS-BAG", issue_type="WRONG_ITEM",
-            matched_event_id=evt_short_picked.id, match_confidence=0.81, corroborated=True,
+            matched_event_id=evt_short_picked.id, match_confidence=0.81,
         )
         db.add_all([clm1, clm2, clm3])
         db.flush()
 
-        # --- Resolutions (per the issue_type -> remediation_type mapping
-        # in data-model.md) ------------------------------------------------
-        db.add_all(
-            [
-                Resolution(
-                    # $4.49 -- the catalog price of SKU-MILK-2PCT, the
-                    # originally-ordered item this claim is about.
-                    claim_id=clm1.id, remediation_type="LOYALTY_POINTS", amount=Decimal("4.49"),
-                    autonomy_tier="AUTO", status="AUTO_APPROVED", completed_at=utcnow(),
-                ),
-                Resolution(
-                    claim_id=clm2.id, remediation_type="REFUND", amount=Decimal("4.99"),
-                    autonomy_tier="AUTO", status="AUTO_APPROVED", completed_at=utcnow(),
-                ),
-                Resolution(
-                    claim_id=clm3.id, remediation_type="STORE_CREDIT", amount=Decimal("3.49"),
-                    autonomy_tier="AUTO", status="AUTO_APPROVED", completed_at=utcnow(),
-                ),
-            ]
-        )
+        # --- Run the REAL pipeline -- not hand-authored resolutions. ------
+        # This is the Policy Engine deciding for real (reading the real
+        # catalog prices and the real, just-seeded PolicyConfig caps), then
+        # the Remediation Executor actually calling Stripe / the mock
+        # Loyalty service / generating a real store-credit code. Requires
+        # the mock Loyalty service running on LOYALTY_SERVICE_URL (see
+        # loyalty_service/main.py) -- if it isn't running, that one
+        # resolution ends up FAILED rather than crashing the whole seed.
+        for complaint in (cmp1, cmp2, cmp3):
+            evaluate_complaint(db, complaint)
+            for claim in complaint.claims:
+                if claim.resolution is not None:
+                    execute_resolution(db, claim.resolution)
 
         db.commit()
         print(
             "Seeded: 3 users, 3 policy configs, 20 catalog items, 2 customers, "
-            "3 orders, 4 order events, 3 complaints, 3 claims, 3 resolutions."
+            "3 orders, 4 order events, 3 complaints, 3 claims -- resolutions decided "
+            "and executed by the real Policy Engine / Remediation Executor."
         )
     finally:
         db.close()

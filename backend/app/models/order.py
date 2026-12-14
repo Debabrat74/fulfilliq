@@ -34,6 +34,12 @@ class Order(Base):
     status: Mapped[str]
     promised_at: Mapped[datetime | None] = mapped_column(default=None)
     total_amount: Mapped[Decimal]
+    # The real (test-mode) Stripe PaymentIntent that originally paid for
+    # this order -- added when building the Remediation Executor, which
+    # needs a real payment to refund against (ADR-003: genuine Stripe API
+    # calls, not a faked gateway). Nullable because not every order in a
+    # real system would necessarily go through this app's own checkout.
+    stripe_payment_intent_id: Mapped[str | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
 

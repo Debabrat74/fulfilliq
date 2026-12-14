@@ -238,7 +238,10 @@ def evaluate_claim(db: Session, claim: Claim) -> Resolution | None:
         amount=amount,
         autonomy_tier="AUTO" if status == "AUTO_APPROVED" else "HUMAN_GATED",
         status=status,
-        completed_at=utcnow() if status == "AUTO_APPROVED" else None,
+        # completed_at stays None here -- "approved" and "completed" are
+        # different moments. The Remediation Executor is what actually
+        # calls Stripe/Loyalty and sets this once execution really
+        # finishes; this module only ever decides, never executes.
     )
     db.add(resolution)
     db.flush()  # assigns resolution.id, needed for the audit log entry below
