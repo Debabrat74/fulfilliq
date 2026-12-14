@@ -37,3 +37,18 @@ def utcnow() -> datetime:
     this instead of calling datetime.utcnow() directly.
     """
     return datetime.now(timezone.utc)
+
+
+def ensure_utc(value: datetime) -> datetime:
+    """Normalizes a datetime that may have lost its timezone info on a
+    round trip through SQLite (which has no real timezone-aware storage
+    -- a value written as UTC comes back with tzinfo=None) back to
+    explicit UTC, so it can be safely compared against utcnow() without
+    Python raising "can't compare offset-naive and offset-aware
+    datetimes". Safe here specifically because utcnow() is the only way
+    a timestamp is ever created in this system -- a naive value always
+    means UTC, never some other timezone.
+    """
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value

@@ -6,6 +6,8 @@ Interpreter) -- never written inline here. This file's only job is wiring.
 """
 from fastapi import FastAPI
 
+from app.api import store_credit
+
 app = FastAPI(
     title="FulfillIQ",
     description="AI-assisted resolution for ecommerce order complaints.",
@@ -22,3 +24,6 @@ def health_check() -> dict:
     steps. For now this just confirms the app itself is up.
     """
     return {"status": "ok"}
+
+
+app.include_router(store_credit.router)
