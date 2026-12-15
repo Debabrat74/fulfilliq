@@ -491,3 +491,17 @@ integration is actually fully specified.
 migration `5f36dc548555`, and `db/seed.py`'s `_create_test_payment_intent()`, which creates a
 real Stripe test-mode PaymentIntent per seeded order so the Remediation Executor has a real
 payment to refund against.
+
+### A19. A design contract is a plan, not a status report
+**Concept:** The API contract lists about fifteen endpoints, and only some of them exist
+in the code. When I pointed to `GET /v1/orders/recent` as a way to find an order ID, I
+took it from the contract as if it were running. It had been designed but never built, so
+it wasn't in the app or on its `/docs` page. The mistake was mine, not the document's.
+**Why it matters:** a design document answers "what should this do," while a running system
+answers "what does this do right now." Both are easy to confuse when you're in the middle of
+a task, and the person who wrote the design is the most likely to confuse them. The habit
+that prevents it is checking the running code (the `/docs` page, the test suite) before
+describing something as available, and keeping built and planned endpoints clearly separate.
+**Where it showed up here:** live testing of the complaint endpoint. The `/docs` page showed
+only the built endpoints, which is how the gap surfaced. The fix was to build the endpoint
+with its own tests, rather than work around it.
