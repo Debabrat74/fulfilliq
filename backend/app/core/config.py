@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     # Claude API -- the Claim Interpreter's only external dependency.
     anthropic_api_key: str = ""
 
+    # The Claude model the Claim Interpreter calls. Haiku 5.5 is the cheapest
+    # current model, and this task is narrow structured extraction.
+    claude_model: str = "claude-haiku-5-5"
+
     # Stripe -- ADR-003: test mode, real API calls, fake money.
     stripe_api_key: str = ""
 

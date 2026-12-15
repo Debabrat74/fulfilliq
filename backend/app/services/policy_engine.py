@@ -260,6 +260,16 @@ def evaluate_complaint(db: Session, complaint: Complaint) -> None:
     rows for this complaint with issue_type/item_sku/matched_event_id set --
     this function only ever decides, never creates claims itself.
     """
+    if not complaint.claims:
+        # A complaint with no claims must never auto-resolve. Python's all()
+        # over an empty list is True, so without this guard a complaint the
+        # Claim Interpreter could not ground would be marked AUTO_RESOLVED.
+        complaint.status = "ESCALATED"
+        complaint.resolved_by = None
+        complaint.resolved_at = None
+        db.flush()
+        return
+
     all_auto_approved = True
     for claim in complaint.claims:
         resolution = evaluate_claim(db, claim)
