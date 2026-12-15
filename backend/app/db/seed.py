@@ -74,8 +74,8 @@ def seed() -> None:
     db = SessionLocal()
     try:
         # --- Users -----------------------------------------------------
-        admin = User(email="admin@fulfilliq.com", role="ADMIN", auth_ref="seed-not-a-real-hash")
-        agent = User(email="agent@fulfilliq.com", role="CS_AGENT", auth_ref="seed-not-a-real-hash")
+        admin = User(email="admin@fulfilliq.com", role="ADMIN", auth_ref=hash_password("demo-password-123"))
+        agent = User(email="agent@fulfilliq.com", role="CS_AGENT", auth_ref=hash_password("demo-password-123"))
         trust_safety = User(
             email="trustsafety@fulfilliq.com", role="TRUST_SAFETY", auth_ref="seed-not-a-real-hash"
         )
@@ -243,6 +243,21 @@ def seed() -> None:
         db.add_all([clm1, clm2, clm3])
         db.flush()
 
+        # One complaint with no matching order event, so the Policy Engine escalates it.
+        # It gives the ops queue something to show (see docs/api-contract.md, section 4).
+        cmp4 = Complaint(
+            order_id=order3.id, customer_id=sam.id,
+            raw_text="The chips I opened were stale and spoiled.",
+        )
+        db.add(cmp4)
+        db.flush()
+        clm4 = Claim(
+            complaint_id=cmp4.id, item_sku="SKU-CHIPS-BAG", issue_type="SPOILED",
+            matched_event_id=None, match_confidence=None,
+        )
+        db.add(clm4)
+        db.flush()
+
         # --- Run the REAL pipeline -- not hand-authored resolutions. ------
         # This is the Policy Engine deciding for real (reading the real
         # catalog prices and the real, just-seeded PolicyConfig caps), then
@@ -251,7 +266,7 @@ def seed() -> None:
         # the mock Loyalty service running on LOYALTY_SERVICE_URL (see
         # loyalty_service/main.py) -- if it isn't running, that one
         # resolution ends up FAILED rather than crashing the whole seed.
-        for complaint in (cmp1, cmp2, cmp3):
+        for complaint in (cmp1, cmp2, cmp3, cmp4):
             evaluate_complaint(db, complaint)
             for claim in complaint.claims:
                 if claim.resolution is not None:
@@ -260,12 +275,15 @@ def seed() -> None:
         db.commit()
         print(
             "Seeded: 3 users, 3 policy configs, 20 catalog items, 2 customers, "
-            "3 orders, 4 order events, 3 complaints, 3 claims -- resolutions decided "
+            "3 orders, 4 order events, 4 complaints, 4 claims -- resolutions decided "
             "and executed by the real Policy Engine / Remediation Executor."
         )
         print(
             "Demo customer login (development only): jane.doe@example.com or "
             "sam.lee@example.com, password demo-password-123"
+        )
+        print(
+            "Demo agent login (development only): agent@fulfilliq.com, password demo-password-123"
         )
     finally:
         db.close()
