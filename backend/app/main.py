@@ -6,7 +6,7 @@ Interpreter) -- never written inline here. This file's only job is wiring.
 """
 from fastapi import FastAPI
 
-from app.api import store_credit
+from app.api import auth, store_credit
 
 app = FastAPI(
     title="FulfillIQ",
@@ -27,3 +27,4 @@ def health_check() -> dict:
 
 
 app.include_router(store_credit.router)
+app.include_router(auth.router)

@@ -18,6 +18,9 @@ class Customer(Base):
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: generate_id("cust"))
     loyalty_membership_id: Mapped[str | None] = mapped_column(default=None)
     email: Mapped[str]
+    # bcrypt hash of the customer's password. Nullable: existing customers
+    # can't log in until they have one (see app/core/security.py).
+    password_hash: Mapped[str | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
     orders: Mapped[list["Order"]] = relationship(back_populates="customer")

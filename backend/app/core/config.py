@@ -40,5 +40,12 @@ class Settings(BaseSettings):
     refund_auto_max_amount_90d: float = 300.0
     complaint_rate_limit_per_day: int = 10
 
+    # Customer login (app/core/security.py). SECRET_KEY signs session tokens and
+    # MUST be replaced with a long random value before any real deployment.
+    # COOKIE_SECURE should be true once the site is served over HTTPS (Phase 4).
+    secret_key: str = "dev-only-insecure-change-me"
+    session_expire_hours: int = 8
+    cookie_secure: bool = False
+
 
 settings = Settings()

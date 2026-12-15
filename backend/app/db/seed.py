@@ -24,6 +24,7 @@ from decimal import Decimal
 import stripe
 
 from app.core.config import settings
+from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.models import (
     Claim,
@@ -150,8 +151,13 @@ def seed() -> None:
         db.flush()
 
         # --- Customers -------------------------------------------------
-        jane = Customer(email="jane.doe@example.com", loyalty_membership_id="LOY100234")
-        sam = Customer(email="sam.lee@example.com")
+        # Development-only demo password. Real customers never get one from seed data.
+        DEMO_PASSWORD = "demo-password-123"
+        jane = Customer(
+            email="jane.doe@example.com", loyalty_membership_id="LOY100234",
+            password_hash=hash_password(DEMO_PASSWORD),
+        )
+        sam = Customer(email="sam.lee@example.com", password_hash=hash_password(DEMO_PASSWORD))
         db.add_all([jane, sam])
         db.flush()
 
@@ -256,6 +262,10 @@ def seed() -> None:
             "Seeded: 3 users, 3 policy configs, 20 catalog items, 2 customers, "
             "3 orders, 4 order events, 3 complaints, 3 claims -- resolutions decided "
             "and executed by the real Policy Engine / Remediation Executor."
+        )
+        print(
+            "Demo customer login (development only): jane.doe@example.com or "
+            "sam.lee@example.com, password demo-password-123"
         )
     finally:
         db.close()
