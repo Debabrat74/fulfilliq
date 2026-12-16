@@ -37,6 +37,14 @@ def get_current_agent(request: Request, db: Session = Depends(get_db)) -> User:
     return user
 
 
+def get_current_admin(agent: User = Depends(get_current_agent)) -> User:
+    """Dashboard routes are admin-only for now (see api/dashboard.py). A CS agent
+    who is logged in gets 403, not 401, so the page can say why."""
+    if agent.role != "ADMIN":
+        raise HTTPException(status_code=403, detail="role_not_permitted")
+    return agent
+
+
 def get_claude_client() -> Anthropic | None:
     """A missing or broken API key returns None instead of crashing the request.
     The Claim Interpreter then fails closed and escalates (threat-model.md, Threat 5)."""

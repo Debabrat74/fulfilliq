@@ -344,7 +344,9 @@ assignment model yet); `403` if the session's user role isn't `CS_AGENT`/`ADMIN`
 ## 7. `GET /v1/dashboard/metrics`
 
 The three PRD success metrics, computed on read from existing tables rather than a
-separate metrics table — deflection rate from `Complaint.status`, time-to-resolution from
+separate metrics table. **Admin role only for now** (`ADMIN`); a `CS_AGENT` gets 403. Trust & Safety is the intended audience, but that role has no login path yet.
+Rates are `null` when there is nothing to divide by. Time-to-resolution is split by outcome, since the PRD asks for the agent's own time separately for auto-resolved and escalated cases.
+Where each number comes from: deflection rate from `Complaint.status`, time-to-resolution from
 `submitted_at`/`resolved_at`, false-approval rate from `Resolution.flagged_false_positive`.
 
 ```
@@ -354,8 +356,13 @@ GET /v1/dashboard/metrics?window_days=30
 {
   "window_days": 30,
   "deflection_rate": 0.78,
-  "time_to_resolution": { "median_seconds": 42, "p90_seconds": 310 },
-  "false_approval_rate": 0.015
+  "complaints_decided": 4,
+  "time_to_resolution": {
+    "auto_resolved": { "count": 2, "median_seconds": 90, "p90_seconds": 114 },
+    "human_resolved": { "count": 1, "median_seconds": 1200, "p90_seconds": 1200 }
+  },
+  "false_approval_rate": 0.015,
+  "false_approval": { "auto_approvals_completed": 2, "flagged": 0 }
 }
 ```
 
@@ -383,6 +390,8 @@ GET /v1/dashboard/audit-log?entity_type=Resolution&from=2026-11-01&to=2026-12-02
 ```
 
 ## 9. `POST /v1/dashboard/resolutions/{id}/flag`
+
+Admin role only. Only a completed auto-approval (no human approver) can be flagged. Flagging twice returns 409, a human-approved resolution returns 409, an unknown id returns 404. Writes a `FLAGGED_FALSE_POSITIVE` audit entry.
 
 Trust & Safety marking an already-completed auto-approval as a false positive after the
 fact — distinct from CS/Ops rejecting a `PENDING_HUMAN_APPROVAL` resolution (chunk 2),

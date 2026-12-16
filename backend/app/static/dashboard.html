@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FulfillIQ Trust and Safety Dashboard</title>
+<style>
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; background: #f4f6f8; color: #1d2630; }
+  main { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  .card { background: #fff; border-radius: 10px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .hidden { display: none; }
+  .muted { color: #5b6672; font-size: 14px; }
+  .error { color: #b3261e; min-height: 1.2em; margin-top: 8px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .stat { border: 1px solid #e1e6eb; border-radius: 8px; padding: 14px; }
+  .stat .value { font-size: 28px; font-weight: 600; margin: 4px 0; }
+  label { display: block; margin: 10px 0 4px; }
+  input { width: 100%; box-sizing: border-box; padding: 8px; font: inherit; border: 1px solid #c5ccd3; border-radius: 6px; }
+  button { background: #2e7d4f; color: #fff; border: 0; border-radius: 6px; padding: 10px 16px; font: inherit; cursor: pointer; margin-top: 10px; }
+  button:disabled { background: #9aa5b1; cursor: default; }
+  button.secondary { background: #fff; color: #2e7d4f; border: 1px solid #2e7d4f; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #e1e6eb; vertical-align: top; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Trust and Safety Dashboard</h1>
+  <p class="muted">Demo data: a handful of seeded complaints. These numbers show how the metrics work. They are not real performance figures.</p>
+
+  <section id="login-section" class="card">
+    <h2>Admin log in</h2>
+    <form id="login-form">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button type="submit" id="login-button">Log in</button>
+    </form>
+    <div id="login-error" class="error" role="alert"></div>
+  </section>
+
+  <section id="dashboard-section" class="hidden">
+    <div class="card">
+      <button id="logout" class="secondary" type="button">Log out</button>
+      <div id="dash-error" class="error" role="alert"></div>
+    </div>
+
+    <div class="card">
+      <h2>Last 30 days</h2>
+      <div class="stats">
+        <div class="stat">
+          <div class="muted">Deflection rate</div>
+          <div class="value" id="deflection">-</div>
+          <div class="muted" id="deflection-count"></div>
+        </div>
+        <div class="stat">
+          <div class="muted">Median time to resolve, auto</div>
+          <div class="value" id="ttr-auto">-</div>
+          <div class="muted" id="ttr-auto-count"></div>
+        </div>
+        <div class="stat">
+          <div class="muted">Median time to resolve, human</div>
+          <div class="value" id="ttr-human">-</div>
+          <div class="muted" id="ttr-human-count"></div>
+        </div>
+        <div class="stat">
+          <div class="muted">False-approval rate</div>
+          <div class="value" id="false-approval">-</div>
+          <div class="muted" id="false-approval-count"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Recent activity</h2>
+      <table>
+        <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Why</th></tr></thead>
+        <tbody id="audit-rows"></tbody>
+      </table>
+      <p id="audit-empty" class="muted hidden">Nothing logged yet.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  function $(id) { return document.getElementById(id); }
+
+  function api(path, options) {
+    return fetch(path, Object.assign({
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+    }, options || {}));
+  }
+
+  function percent(rate) {
+    return rate === null || rate === undefined ? "No data yet" : (rate * 100).toFixed(1) + "%";
+  }
+
+  function minutes(seconds) {
+    return seconds === null || seconds === undefined ? "No data yet" : (seconds / 60).toFixed(1) + " min";
+  }
+
+  function countText(n, noun) {
+    return "from " + n + " " + noun + (n === 1 ? "" : "s");
+  }
+
+  function formatTime(iso) {
+    const d = new Date(iso);
+    return isNaN(d.getTime()) ? iso : d.toLocaleString();
+  }
+
+  function showLogin(message) {
+    $("dashboard-section").classList.add("hidden");
+    $("login-section").classList.remove("hidden");
+    $("login-error").textContent = message || "";
+  }
+
+  function renderMetrics(m) {
+    $("deflection").textContent = percent(m.deflection_rate);
+    $("deflection-count").textContent = countText(m.complaints_decided, "complaint") + " that reached a decision";
+
+    const auto = m.time_to_resolution.auto_resolved;
+    $("ttr-auto").textContent = minutes(auto.median_seconds);
+    $("ttr-auto-count").textContent = countText(auto.count, "complaint");
+
+    const human = m.time_to_resolution.human_resolved;
+    $("ttr-human").textContent = minutes(human.median_seconds);
+    $("ttr-human-count").textContent = countText(human.count, "complaint");
+
+    $("false-approval").textContent = percent(m.false_approval_rate);
+    $("false-approval-count").textContent =
+      m.false_approval.flagged + " flagged out of " + m.false_approval.auto_approvals_completed + " auto-approvals";
+  }
+
+  function renderAudit(entries) {
+    const body = $("audit-rows");
+    body.textContent = "";
+    entries.forEach(function (entry) {
+      const row = document.createElement("tr");
+      [formatTime(entry.occurred_at), entry.actor_type, entry.action, entry.reasoning].forEach(function (text) {
+        const cell = document.createElement("td");
+        cell.textContent = text;
+        row.appendChild(cell);
+      });
+      body.appendChild(row);
+    });
+    $("audit-empty").classList.toggle("hidden", entries.length > 0);
+  }
+
+  async function loadDashboard() {
+    const metricsResponse = await api("/v1/dashboard/metrics");
+    if (metricsResponse.status === 401) { showLogin("Please log in."); return; }
+    if (metricsResponse.status === 403) { showLogin("This page is for admin accounts. Log in as an admin."); return; }
+
+    const auditResponse = await api("/v1/dashboard/audit-log");
+    if (!metricsResponse.ok || !auditResponse.ok) {
+      $("login-section").classList.add("hidden");
+      $("dashboard-section").classList.remove("hidden");
+      $("dash-error").textContent = "Couldn't load the numbers. Try again.";
+      return;
+    }
+
+    renderMetrics(await metricsResponse.json());
+    renderAudit((await auditResponse.json()).entries);
+    $("login-section").classList.add("hidden");
+    $("dashboard-section").classList.remove("hidden");
+    $("dash-error").textContent = "";
+  }
+
+  $("login-form").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    $("login-error").textContent = "";
+    const button = $("login-button");
+    button.disabled = true;
+    try {
+      const response = await api("/v1/ops/login", {
+        method: "POST",
+        body: JSON.stringify({ email: $("email").value.trim(), password: $("password").value }),
+      });
+      if (response.status === 401) { $("login-error").textContent = "That email and password don't match."; return; }
+      if (!response.ok) { $("login-error").textContent = "Something went wrong. Try again."; return; }
+      $("password").value = "";
+      await loadDashboard();
+    } catch (err) {
+      $("login-error").textContent = "We couldn't reach the server.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $("logout").addEventListener("click", async function () {
+    try {
+      await api("/v1/ops/logout", { method: "POST" });
+    } finally {
+      showLogin("You've logged out.");
+    }
+  });
+
+  loadDashboard().catch(function () { showLogin("We couldn't reach the server."); });
+})();
+</script>
+</body>
+</html>
