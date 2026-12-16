@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FulfillIQ · Order help</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; background: #f4f6f8; color: #1d2630; }
+  header { background: #0d3321; color: #fff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  main { max-width: 640px; margin: 24px auto; padding: 0 16px; }
+  .card { background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  label { display: block; font-size: 14px; margin: 12px 0 4px; }
+  input, textarea { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #c5ccd3; border-radius: 6px; font: inherit; }
+  button { background: #2e7d4f; color: #fff; border: 0; border-radius: 6px; padding: 10px 16px; font: inherit; cursor: pointer; }
+  button:disabled { background: #9aa5b1; cursor: default; }
+  button.secondary { background: #fff; color: #2e7d4f; border: 1px solid #2e7d4f; }
+  button.order { display: block; width: 100%; text-align: left; background: #fff; color: #1d2630; border: 1px solid #c5ccd3; margin: 8px 0; }
+  button.order:hover { border-color: #2e7d4f; }
+  .error { color: #a32020; margin-top: 10px; min-height: 1.2em; }
+  .bubble { padding: 12px 14px; border-radius: 10px; margin: 10px 0; max-width: 85%; white-space: pre-wrap; }
+  .bubble.customer { background: #dfeee5; margin-left: auto; }
+  .bubble.agent { background: #eef1f4; }
+  .claim { font-size: 14px; border-top: 1px solid #d9dee4; padding-top: 8px; margin-top: 8px; }
+  .qr { width: 160px; height: 160px; display: block; margin-top: 8px; }
+  .counter { font-size: 12px; color: #6b7785; text-align: right; margin-top: 4px; }
+  .muted { color: #6b7785; font-size: 14px; }
+  #chat-log { min-height: 160px; max-height: 420px; overflow-y: auto; margin: 12px 0; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>FulfillIQ · Order help</h1>
+  <button id="logout" class="secondary hidden" type="button">Log out</button>
+</header>
+<main>
+  <section id="login-section" class="card hidden">
+    <h2>Log in</h2>
+    <form id="login-form">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required minlength="8" maxlength="72">
+      <p><button type="submit" id="login-button">Log in</button></p>
+    </form>
+    <div id="login-error" class="error" role="alert"></div>
+  </section>
+
+  <section id="orders-section" class="card hidden">
+    <h2>Which order is this about?</h2>
+    <p class="muted">Orders from the last 30 days.</p>
+    <div id="orders-list"></div>
+    <p id="orders-empty" class="muted hidden">You have no orders in the last 30 days.</p>
+    <div id="orders-error" class="error" role="alert"></div>
+  </section>
+
+  <section id="chat-section" class="card hidden">
+    <button id="back-to-orders" class="secondary" type="button">Choose a different order</button>
+    <h2 id="chat-title">Order</h2>
+    <div id="chat-log" aria-live="polite"></div>
+    <form id="chat-form">
+      <label for="complaint">What went wrong?</label>
+      <textarea id="complaint" rows="3" maxlength="1000" required></textarea>
+      <div class="counter"><span id="counter">0</span> / 1000</div>
+      <p><button type="submit" id="send-button">Send</button></p>
+    </form>
+    <div id="chat-error" class="error" role="alert"></div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const REMEDIATION_LABELS = {
+    REFUND: "Refund",
+    STORE_CREDIT: "Store credit",
+    LOYALTY_POINTS: "Loyalty points",
+  };
+  let selectedOrder = null;
+
+  function setError(el, text) {
+    el.textContent = text || "";
+  }
+
+  function api(path, options) {
+    return fetch(path, Object.assign({
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+    }, options || {}));
+  }
+
+  function showScreen(name) {
+    $("login-section").classList.toggle("hidden", name !== "login");
+    $("orders-section").classList.toggle("hidden", name !== "orders");
+    $("chat-section").classList.toggle("hidden", name !== "chat");
+    $("logout").classList.toggle("hidden", name === "login");
+  }
+
+  function formatMoney(value) {
+    return "$" + Number(value).toFixed(2);
+  }
+
+  function formatDate(iso) {
+    return new Date(iso).toLocaleDateString();
+  }
+
+  function backToLogin(message) {
+    selectedOrder = null;
+    showScreen("login");
+    setError($("login-error"), message);
+  }
+
+  function errorMessageFor(status) {
+    if (status === 403 || status === 404) return "We couldn't find that order on your account.";
+    if (status === 422) return "Please keep your message under 1,000 characters.";
+    if (status === 429) return "You've reached today's limit for complaints. Please try again tomorrow.";
+    return "Something went wrong. Please try again.";
+  }
+
+  function addBubble(kind, text) {
+    const bubble = document.createElement("div");
+    bubble.className = "bubble " + kind;
+    bubble.textContent = text;
+    $("chat-log").appendChild(bubble);
+    bubble.scrollIntoView({ block: "end" });
+    return bubble;
+  }
+
+  function describeClaim(claim) {
+    const issue = claim.issue_type.replace(/_/g, " ").toLowerCase();
+    if (!claim.resolution) {
+      return issue + ": our team will review this one.";
+    }
+    const resolution = claim.resolution;
+    const what = REMEDIATION_LABELS[resolution.remediation_type] || resolution.remediation_type;
+    const amount = resolution.remediation_type === "LOYALTY_POINTS" ? "" : " " + formatMoney(resolution.amount);
+    let state = " (pending review)";
+    if (resolution.status === "COMPLETED") state = "";
+    if (resolution.status === "FAILED") state = " (our team will follow up)";
+    return issue + ": " + what + amount + state;
+  }
+
+  function renderOutcome(result) {
+    const bubble = addBubble("agent", result.message);
+    void bubble;
+    for (const claim of result.claims) {
+      const box = document.createElement("div");
+      box.className = "claim";
+      box.textContent = describeClaim(claim);
+      const credit = claim.resolution && claim.resolution.store_credit;
+      if (credit) {
+        const code = document.createElement("div");
+        code.textContent = "Your store credit code: " + credit.code +
+          " (valid until " + new Date(credit.expires_at).toLocaleDateString() + ")";
+        box.appendChild(code);
+        if (String(credit.qr_data).startsWith("data:image/png;base64,")) {
+          const img = document.createElement("img");
+          img.className = "qr";
+          img.alt = "QR code for store credit " + credit.code;
+          img.src = credit.qr_data;
+          box.appendChild(img);
+        }
+      }
+      $("chat-log").appendChild(box);
+    }
+  }
+
+  function openChat(order) {
+    selectedOrder = order;
+    $("chat-title").textContent = "Order " + order.order_number;
+    $("chat-log").textContent = "";
+    addBubble("agent", "Hi! Tell me what went wrong with this order and I'll look into it.");
+    setError($("chat-error"), "");
+    $("complaint").value = "";
+    updateCounter();
+    showScreen("chat");
+    $("complaint").focus();
+  }
+
+  async function loadOrders() {
+    showScreen("orders");
+    setError($("orders-error"), "");
+    $("orders-empty").classList.add("hidden");
+    const list = $("orders-list");
+    list.textContent = "";
+    try {
+      const response = await api("/v1/orders/recent");
+      if (response.status === 401) {
+        backToLogin("Your session has ended. Please log in again.");
+        return;
+      }
+      if (!response.ok) {
+        setError($("orders-error"), "We couldn't load your orders. Please refresh the page.");
+        return;
+      }
+      const body = await response.json();
+      if (body.orders.length === 0) {
+        $("orders-empty").classList.remove("hidden");
+        return;
+      }
+      for (const order of body.orders) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "order";
+        button.textContent = order.order_number + " · " + formatDate(order.created_at) +
+          " · " + formatMoney(order.total_amount);
+        button.addEventListener("click", () => openChat(order));
+        list.appendChild(button);
+      }
+    } catch (err) {
+      setError($("orders-error"), "We couldn't reach the server. Check your connection and try again.");
+    }
+  }
+
+  function updateCounter() {
+    $("counter").textContent = String($("complaint").value.length);
+  }
+
+  $("login-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    setError($("login-error"), "");
+    const button = $("login-button");
+    button.disabled = true;
+    try {
+      const response = await api("/v1/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: $("email").value.trim(), password: $("password").value }),
+      });
+      $("password").value = "";
+      if (response.ok) {
+        await loadOrders();
+      } else if (response.status === 401) {
+        setError($("login-error"), "That email or password isn't right.");
+      } else {
+        setError($("login-error"), "Something went wrong. Please try again.");
+      }
+    } catch (err) {
+      setError($("login-error"), "We couldn't reach the server. Check your connection and try again.");
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $("complaint").addEventListener("input", updateCounter);
+
+  $("chat-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const text = $("complaint").value.trim();
+    if (!text || !selectedOrder) return;
+    setError($("chat-error"), "");
+    const customerBubble = addBubble("customer", text);
+    $("complaint").value = "";
+    updateCounter();
+    const button = $("send-button");
+    button.disabled = true;
+    const pending = addBubble("agent", "Checking your order…");
+    try {
+      const response = await api("/v1/complaints", {
+        method: "POST",
+        body: JSON.stringify({ order_id: selectedOrder.id, raw_text: text }),
+      });
+      pending.remove();
+      if (response.ok) {
+        renderOutcome(await response.json());
+      } else if (response.status === 401) {
+        backToLogin("Your session has ended. Please log in again.");
+      } else {
+        customerBubble.remove();
+        $("complaint").value = text;
+        updateCounter();
+        setError($("chat-error"), errorMessageFor(response.status));
+      }
+    } catch (err) {
+      pending.remove();
+      customerBubble.remove();
+      $("complaint").value = text;
+      updateCounter();
+      setError($("chat-error"), "We couldn't reach the server. Your message wasn't sent.");
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $("back-to-orders").addEventListener("click", () => loadOrders());
+
+  $("logout").addEventListener("click", async () => {
+    try {
+      await api("/v1/auth/logout", { method: "POST" });
+    } finally {
+      backToLogin("You've logged out.");
+    }
+  });
+
+  // On page load, go straight to the order list if a session already exists.
+  (async function start() {
+    try {
+      const response = await api("/v1/auth/me");
+      if (response.ok) {
+        await loadOrders();
+        return;
+      }
+    } catch (err) {
+      // fall through to the login form
+    }
+    showScreen("login");
+  })();
+})();
+</script>
+</body>
+</html>

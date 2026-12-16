@@ -6,7 +6,7 @@ Interpreter) -- never written inline here. This file's only job is wiring.
 """
 from fastapi import FastAPI
 
-from app.api import auth, complaints, ops, orders, store_credit
+from app.api import auth, chat, complaints, ops, orders, store_credit
 
 app = FastAPI(
     title="FulfillIQ",
@@ -31,3 +31,4 @@ app.include_router(auth.router)
 app.include_router(complaints.router)
 app.include_router(orders.router)
 app.include_router(ops.router)
+app.include_router(chat.router)
