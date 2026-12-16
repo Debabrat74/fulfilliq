@@ -505,3 +505,79 @@ describing something as available, and keeping built and planned endpoints clear
 **Where it showed up here:** live testing of the complaint endpoint. The `/docs` page showed
 only the built endpoints, which is how the gap surfaced. The fix was to build the endpoint
 with its own tests, rather than work around it.
+
+### A20. Know which machine a shell is on before you write files
+**Concept:** This project had two separate computers: a cloud workspace for Claude's work and
+Deb's own Windows machine, which holds the real repo. The shell tool that runs on Deb's machine
+was used once by mistake for cloud work, and the attempt failed with a permission error. Files
+written in one place are invisible in the other, and the publishing tool only accepted files
+from the cloud folder it can see.
+**Why it matters:** two environments that look the same from the chat can have different
+folders, permissions, and tools. Checking where a command runs before writing anything avoids
+files ending up in the wrong place or failing silently.
+**Where it showed up here:** building the complaint-flow graphic. The fix was to write files
+in the cloud workspace, copy them into the folder the publishing tool can read, and publish
+from there.
+
+### A21. Rewriting commit history for privacy leaves traces behind
+**Concept:** Changing the author email on 66 commits created new commit IDs, so the history on
+the branch we publish is different from the one on Deb's machine. The rewrite tool also kept a
+backup of the old history under a separate reference, and left lock files behind. Pushing only
+the main branch keeps that backup out of the public repo, but the old commits still exist
+locally.
+**Why it matters:** before making a repo public, check everything that is reachable, not just
+the branch you plan to push. A plain `git log --all` shows what else is in the history.
+**Where it showed up here:** the commit-email fix before publishing. The push itself only sends
+the main branch, so the old-email commits were not published.
+
+### A22. A tool that can read a service may not be allowed to write to it
+**Concept:** The cloud workspace could fetch from GitHub but was blocked from pushing, with a
+message saying uploads must happen from a terminal on the user's own computer. The same push
+succeeded from Deb's machine, which has her credentials.
+**Why it matters:** reading and writing often have different permissions. Plan the final
+publishing step in the environment that holds the credentials and is allowed to make the change,
+and don't assume that a successful read means a write will work.
+**Where it showed up here:** the first push to the new GitHub repo.
+
+### A23. Check dependency lists against the code before publishing
+**Concept:** The requirements file still listed two packages (passlib and slowapi) that no code
+imported. The first was left over from an earlier password approach. The second was added for
+rate limiting that was never built. Unused packages add install weight, and they make the
+project look less precise than it is.
+**Why it matters:** a dependency list is a claim about what the code uses. Before publishing,
+search for each import and remove the ones nothing uses.
+**Where it showed up here:** removing passlib and slowapi from the requirements file, with a
+grep to confirm nothing imported them.
+
+### B17. A metric whose input does not exist yet will read as a real result
+**Concept:** The false-approval rate depends on someone flagging a wrong auto-approval, but
+nothing could set that flag at first. Shipped alone, the metric would show 0%, which looks like
+a good result but means nothing. Two rules came out of it: build the input action in the same
+change as the metric, and show "No data yet" instead of 0% when there is nothing to divide by.
+**Why it matters:** a dashboard number with an empty input looks like evidence. A reviewer who
+sees 0% will assume the system was tested and found clean.
+**Where it showed up here:** the Trust and Safety dashboard. The flag action was built together
+with the metric, and rates return null when the denominator is zero.
+
+### B18. A chat needs a way to end, and a goodbye needs its own reply
+**Concept:** The first version of the chat had no end state. After a refund, saying "bye" still
+got the same prompt to describe a problem, and the label above the text box read "What went
+wrong?" which looked like the bot asking a question. Fixing it meant three small changes: a
+Done control that clears the conversation, a goodbye reply that does not invite another
+complaint, and a label that states the purpose instead of asking a question.
+**Why it matters:** small wording choices decide whether a conversation feels finished. A
+customer who has nothing more to say should be able to leave without being pushed back into the
+flow.
+**Where it showed up here:** the customer chat page, found through live testing with messages
+like "thanks, bye!" and "all good."
+
+### B19. Publish the portfolio before the last feature, and name what is missing
+**Concept:** The choice was to publish now and list deployment, a Trust and Safety login, and
+retries for failed refunds as the next steps, rather than hold the project until the hosted
+version existed. The README states what is built and what is not, so the gaps are visible
+rather than hidden.
+**Why it matters:** a portfolio that waits for perfection may never be shared. A clear list of
+what is not built signals judgment, and it stops a reviewer from thinking a gap was missed by
+accident.
+**Where it showed up here:** the README's "What's not built yet" section, and the LinkedIn post,
+which names the same gaps.
