@@ -24,7 +24,7 @@ from app.models.order import Customer, Order
 from app.models.remediation import AuditLogEntry, PolicyConfig, StoreCreditRedemption
 from app.schemas.complaints import ClaimOut, ComplaintResponse, ResolutionOut, StoreCreditOut
 from app.services.claim_interpreter import interpret_complaint
-from app.services.customer_message import RemediationSummary, build_customer_message
+from app.services.customer_message import NOT_A_COMPLAINT_MESSAGE, RemediationSummary, build_customer_message
 from app.services.policy_engine import evaluate_complaint
 from app.services.remediation_executor import execute_resolution
 
@@ -49,6 +49,7 @@ def _complaints_in_last_day(db: Session, customer_id: str) -> int:
         select(func.count(Complaint.id)).where(
             Complaint.customer_id == customer_id,
             Complaint.submitted_at >= cutoff,
+            Complaint.status != "NOT_A_COMPLAINT",
         )
     ) or 0
 
@@ -105,6 +106,18 @@ def submit_complaint(
     return complaint
 
 
+def _customer_message_for(db: Session, complaint: Complaint, summaries: list[RemediationSummary]) -> str:
+    if complaint.status == "NOT_A_COMPLAINT":
+        row = db.scalar(
+            select(AuditLogEntry)
+            .where(AuditLogEntry.entity_id == complaint.id, AuditLogEntry.action == "NOT_A_COMPLAINT")
+            .order_by(AuditLogEntry.occurred_at.desc())
+        )
+        stored = (row.after_state or {}).get("customer_reply") if row is not None else None
+        return stored or NOT_A_COMPLAINT_MESSAGE
+    return build_customer_message(complaint.status, summaries)
+
+
 def build_complaint_response(db: Session, complaint: Complaint) -> ComplaintResponse:
     claims_out: list[ClaimOut] = []
     summaries: list[RemediationSummary] = []
@@ -146,5 +159,5 @@ def build_complaint_response(db: Session, complaint: Complaint) -> ComplaintResp
         complaint_id=complaint.id,
         status=complaint.status,
         claims=claims_out,
-        message=build_customer_message(complaint.status, summaries),
+        message=_customer_message_for(db, complaint, summaries),
     )

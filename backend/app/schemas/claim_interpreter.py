@@ -2,9 +2,9 @@
 
 These models define the exact shape Claude must return when it fills in the
 `record_claims` tool. Claude's output is untrusted external input, so it is
-validated against these models before the Policy Engine ever sees it. Any
+validated against these models before anything downstream acts on it. Any
 validation failure means the complaint fails closed and is escalated to a
-human -- nothing here guesses or repairs bad data.
+human. Nothing here guesses or repairs bad data.
 """
 from typing import Literal
 
@@ -20,6 +20,10 @@ IssueType = Literal[
     "DUPLICATE",
 ]
 
+# COMPLAINT is the default. NOT_A_COMPLAINT means the message reports no
+# problem at all (for example "thanks"). It is only valid with an empty claims list.
+MessageType = Literal["COMPLAINT", "NOT_A_COMPLAINT"]
+
 
 class InterpretedClaim(BaseModel):
     item_sku: str = Field(min_length=1)
@@ -32,7 +36,10 @@ class InterpretedClaim(BaseModel):
 
 
 class InterpretationResult(BaseModel):
-    # An empty list is a valid answer: it means Claude found no grounded
-    # claim. The service layer escalates that case explicitly, with its own
-    # reason, rather than treating it as a validation error.
+    message_type: MessageType = "COMPLAINT"
+    # Only used for NOT_A_COMPLAINT. It is checked by reply_guard before the customer sees it.
+    reply: str | None = None
+    # An empty list is a valid answer. For a COMPLAINT it means no grounded claim
+    # was found, which the service escalates with its own reason. For a
+    # NOT_A_COMPLAINT it is the expected answer.
     claims: list[InterpretedClaim]

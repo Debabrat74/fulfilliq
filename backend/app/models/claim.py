@@ -22,7 +22,7 @@ class Complaint(Base):
     customer_id: Mapped[str] = mapped_column(ForeignKey("customers.id"))
     raw_text: Mapped[str]
     submitted_at: Mapped[datetime] = mapped_column(default=utcnow)  # start the clock
-    # PENDING / AUTO_RESOLVED / ESCALATED / HUMAN_RESOLVED
+    # PENDING / AUTO_RESOLVED / ESCALATED / HUMAN_RESOLVED / NOT_A_COMPLAINT
     status: Mapped[str] = mapped_column(default="PENDING")
     resolved_by: Mapped[str | None] = mapped_column(default=None)  # AGENT / HUMAN
     resolved_at: Mapped[datetime | None] = mapped_column(default=None)  # stop the clock

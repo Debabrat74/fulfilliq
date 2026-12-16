@@ -9,8 +9,10 @@ from datetime import datetime
 from decimal import Decimal
 
 from app.services.remediation_executor import LOYALTY_POINTS_PER_DOLLAR
+from app.services.reply_guard import SAFE_FALLBACK
 
 ESCALATED_MESSAGE = "Thanks for flagging this — I've passed it to our team and someone will follow up shortly."
+NOT_A_COMPLAINT_MESSAGE = SAFE_FALLBACK
 
 
 @dataclass(frozen=True)
@@ -43,6 +45,8 @@ def _join(parts: list[str]) -> str:
 
 
 def build_customer_message(complaint_status: str, summaries: list[RemediationSummary]) -> str:
+    if complaint_status == "NOT_A_COMPLAINT":
+        return NOT_A_COMPLAINT_MESSAGE
     if complaint_status != "AUTO_RESOLVED" or not summaries:
         return ESCALATED_MESSAGE
     return "I'm sorry about that! I've " + _join([_describe(s) for s in summaries]) + ". You'll see it shortly."

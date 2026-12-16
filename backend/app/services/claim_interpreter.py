@@ -22,6 +22,7 @@ from app.models.claim import Claim, Complaint
 from app.models.order import OrderEvent
 from app.models.remediation import AuditLogEntry
 from app.schemas.claim_interpreter import InterpretationResult
+from app.services.reply_guard import safe_reply
 
 TOOL_NAME = "record_claims"
 
@@ -30,6 +31,9 @@ SYSTEM_PROMPT = """You are the Claim Interpreter for FulfillIQ, an ecommerce gro
 A customer has written a complaint about one order. Identify each concrete problem with a specific item on that order, and record them by calling the record_claims tool exactly once.
 
 Rules:
+- Set message_type to NOT_A_COMPLAINT only when the customer reports no problem at all, for example thanks, greetings, or a question unrelated to an issue. If the customer describes any problem, even a vague one, use COMPLAINT. When unsure, use COMPLAINT.
+- For NOT_A_COMPLAINT, always return an empty claims list.
+- For NOT_A_COMPLAINT, also write a reply: one or two warm sentences. If the customer is saying goodbye or that everything is fine, close warmly (for example, 'You're welcome, have a great day!') and do not ask them to describe a problem. Otherwise, invite them to describe any problem with the order. Never mention money, numbers, codes, refunds, credit, or points. Never say that anyone will look into it or follow up.
 - Only record a claim if the customer describes a specific item that had a problem. Vague complaints (for example, "the cashier was rude") produce an empty list.
 - issue_type must be one of: DAMAGED, SPOILED, WRONG_ITEM, MISSING_ITEM, BAD_SUBSTITUTION, DUPLICATE.
 - item_sku must be a SKU that appears in the order events provided.
@@ -146,6 +150,25 @@ def interpret_complaint(db: Session, complaint: Complaint, client: Anthropic | N
             db, complaint,
             f"Claude's output failed schema validation ({exc.error_count()} error(s)); routed to a human.",
         )
+
+    if result.message_type == "NOT_A_COMPLAINT":
+        if result.claims:
+            # Contradictory output. Fail closed rather than guess which answer is right.
+            return _escalate(
+                db, complaint,
+                "Claude marked the message as not a complaint but also listed claims; routed to a human.",
+            )
+        complaint.status = "NOT_A_COMPLAINT"
+        reply = safe_reply(result.reply)
+        db.add(AuditLogEntry(
+            entity_type="Complaint", entity_id=complaint.id, actor_type="AI_AGENT",
+            action="NOT_A_COMPLAINT",
+            reasoning="Message reports no problem with the order; no ticket created.",
+            after_state={"customer_reply": reply},
+            related_customer_id=complaint.customer_id, related_order_id=complaint.order_id,
+        ))
+        db.flush()
+        return []
 
     if not result.claims:
         return _escalate(db, complaint, "No grounded claim found in the complaint; routed to a human.")

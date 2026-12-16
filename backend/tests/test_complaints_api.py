@@ -21,6 +21,7 @@ from app.db.session import get_db
 from app.main import app
 from app.models import Base, Complaint, Customer, Item, Order, OrderEvent
 from app.models.base import utcnow
+from app.services.reply_guard import SAFE_FALLBACK
 
 PASSWORD = "correct-horse-battery"
 
@@ -238,3 +239,59 @@ def test_get_refuses_another_customers_complaint(ctx):
 
     assert response.status_code == 403
     assert response.json()["detail"] == "complaint_not_found_for_customer"
+
+
+def _tool_response(input_):
+    return SimpleNamespace(content=[SimpleNamespace(type="tool_use", name="record_claims", input=input_)])
+
+
+def test_thank_you_gets_a_friendly_reply_and_no_ticket(ctx):
+    ctx.fake.response = _tool_response({"message_type": "NOT_A_COMPLAINT", "claims": []})
+
+    body = _post(ctx.client, ctx.ids["jane_order"], raw_text="Thanks, bye!").json()
+
+    assert body["status"] == "NOT_A_COMPLAINT"
+    assert body["claims"] == []
+    assert "Glad to hear it" in body["message"]
+
+
+def test_thank_you_does_not_count_toward_the_daily_limit(ctx):
+    with ctx.Session() as db:
+        for _ in range(10):
+            db.add(Complaint(
+                order_id=ctx.ids["jane_order"], customer_id=ctx.ids["jane_id"],
+                raw_text="thanks", status="NOT_A_COMPLAINT",
+            ))
+        db.commit()
+    ctx.fake.response = _claims_response([{
+        "item_sku": "SKU-EGGS-DOZEN", "issue_type": "DAMAGED",
+        "matched_event_id": ctx.ids["eggs_event"], "match_confidence": 0.9,
+    }])
+
+    response = _post(ctx.client, ctx.ids["jane_order"])
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "AUTO_RESOLVED"
+
+
+def test_safe_claude_reply_is_shown_to_the_customer(ctx):
+    ctx.fake.response = _tool_response({
+        "message_type": "NOT_A_COMPLAINT", "claims": [],
+        "reply": "You're very welcome! Let me know if anything else comes up.",
+    })
+
+    body = _post(ctx.client, ctx.ids["jane_order"], raw_text="Thanks!").json()
+
+    assert body["message"] == "You're very welcome! Let me know if anything else comes up."
+
+
+def test_unsafe_claude_reply_falls_back_to_the_safe_message(ctx):
+    ctx.fake.response = _tool_response({
+        "message_type": "NOT_A_COMPLAINT", "claims": [],
+        "reply": "Someone will look into it and refund $5.",
+    })
+
+    body = _post(ctx.client, ctx.ids["jane_order"], raw_text="Thanks!").json()
+
+    assert body["message"] == SAFE_FALLBACK
+    assert "Someone" not in body["message"]

@@ -18,6 +18,7 @@ from app.models.base import utcnow
 from app.models.remediation import AuditLogEntry
 from app.services.claim_interpreter import interpret_complaint
 from app.services.policy_engine import evaluate_complaint
+from app.services.reply_guard import SAFE_FALLBACK
 
 
 @pytest.fixture
@@ -177,3 +178,56 @@ def test_policy_engine_escalates_a_complaint_with_no_claims(db):
 
     assert complaint.status == "ESCALATED"
     assert complaint.resolved_at is None
+
+
+def test_thank_you_is_not_escalated(db):
+    complaint, _ = _setup(db, raw_text="Thanks, that's all!")
+    client, _ = _client(_response(_tool_use({"message_type": "NOT_A_COMPLAINT", "claims": []})))
+
+    claims = interpret_complaint(db, complaint, client=client)
+
+    assert claims == []
+    assert complaint.status == "NOT_A_COMPLAINT"
+    assert "NOT_A_COMPLAINT" in _audit_actions(db, complaint)
+    assert "ESCALATED" not in _audit_actions(db, complaint)
+
+
+def test_not_a_complaint_that_also_lists_claims_is_escalated(db):
+    complaint, event = _setup(db)
+    contradictory = {"message_type": "NOT_A_COMPLAINT", "claims": _good_input(event.id)["claims"]}
+    client, _ = _client(_response(_tool_use(contradictory)))
+
+    claims = interpret_complaint(db, complaint, client=client)
+
+    assert claims == []
+    assert complaint.status == "ESCALATED"
+
+
+def _stored_reply(db, complaint):
+    row = db.scalars(select(AuditLogEntry).where(
+        AuditLogEntry.entity_id == complaint.id, AuditLogEntry.action == "NOT_A_COMPLAINT")).one()
+    return row.after_state["customer_reply"]
+
+
+def test_safe_claude_reply_is_stored_with_the_audit_entry(db):
+    complaint, _ = _setup(db, raw_text="Thanks!")
+    client, _ = _client(_response(_tool_use({
+        "message_type": "NOT_A_COMPLAINT", "claims": [],
+        "reply": "You're very welcome! Let me know if anything else comes up.",
+    })))
+
+    interpret_complaint(db, complaint, client=client)
+
+    assert _stored_reply(db, complaint) == "You're very welcome! Let me know if anything else comes up."
+
+
+def test_unsafe_claude_reply_is_replaced_before_storing(db):
+    complaint, _ = _setup(db, raw_text="Thanks!")
+    client, _ = _client(_response(_tool_use({
+        "message_type": "NOT_A_COMPLAINT", "claims": [],
+        "reply": "Our team will look into it and get you $5 back.",
+    })))
+
+    interpret_complaint(db, complaint, client=client)
+
+    assert _stored_reply(db, complaint) == SAFE_FALLBACK

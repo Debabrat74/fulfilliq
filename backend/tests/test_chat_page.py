@@ -21,6 +21,8 @@ def test_chat_page_is_served_as_html():
     assert response.headers["content-type"].startswith("text/html")
     assert 'id="login-form"' in response.text
     assert 'id="chat-form"' in response.text
+    assert 'id="done-button"' in response.text
+    assert "What went wrong?" not in response.text
 
 
 def test_chat_page_never_inserts_raw_html():

@@ -72,3 +72,12 @@ def test_result_with_claims_validates_each_claim():
 def test_result_rejects_a_malformed_claim_inside_the_list():
     with pytest.raises(ValidationError):
         InterpretationResult(claims=[_valid_claim(issue_type="NOT_A_REAL_TYPE")])
+
+
+def test_message_type_defaults_to_complaint():
+    assert InterpretationResult(claims=[]).message_type == "COMPLAINT"
+
+
+def test_unknown_message_type_is_rejected():
+    with pytest.raises(ValidationError):
+        InterpretationResult(message_type="SMALL_TALK", claims=[])

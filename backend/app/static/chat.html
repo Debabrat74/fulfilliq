@@ -58,10 +58,11 @@
 
   <section id="chat-section" class="card hidden">
     <button id="back-to-orders" class="secondary" type="button">Choose a different order</button>
+    <button id="done-button" class="secondary" type="button">Done</button>
     <h2 id="chat-title">Order</h2>
     <div id="chat-log" aria-live="polite"></div>
     <form id="chat-form">
-      <label for="complaint">What went wrong?</label>
+      <label for="complaint">Tell us what's on your mind</label>
       <textarea id="complaint" rows="3" maxlength="1000" required></textarea>
       <div class="counter"><span id="counter">0</span> / 1000</div>
       <p><button type="submit" id="send-button">Send</button></p>
@@ -286,6 +287,14 @@
   });
 
   $("back-to-orders").addEventListener("click", () => loadOrders());
+
+  $("done-button").addEventListener("click", () => {
+    $("chat-log").textContent = "";
+    $("complaint").value = "";
+    setError($("chat-error"), "");
+    updateCounter();
+    loadOrders();
+  });
 
   $("logout").addEventListener("click", async () => {
     try {
