@@ -7,7 +7,10 @@ fails fast at startup if something required is missing or the wrong shape
 -- rather than crashing later, deep inside a request, with a confusing
 error far from the actual cause.
 """
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEV_SECRET_KEY = "dev-only-insecure-change-me"
 
 
 class Settings(BaseSettings):
@@ -43,9 +46,25 @@ class Settings(BaseSettings):
     # Customer login (app/core/security.py). SECRET_KEY signs session tokens and
     # MUST be replaced with a long random value before any real deployment.
     # COOKIE_SECURE should be true once the site is served over HTTPS (Phase 4).
-    secret_key: str = "dev-only-insecure-change-me"
+    secret_key: str = DEV_SECRET_KEY
     session_expire_hours: int = 8
     cookie_secure: bool = False
+
+    # Staff accounts (admin, CS agent) created by app/db/seed.py. The dev default is public,
+    # so the server sets its own value. Customer demo logins keep the shared demo password.
+    staff_seed_password: str = "demo-password-123"
+
+    # "development" or "production". Production refuses the dev-only defaults above.
+    app_env: str = "development"
+
+    @model_validator(mode="after")
+    def _refuse_dev_defaults_in_production(self):
+        if self.app_env == "production":
+            if self.secret_key == DEV_SECRET_KEY:
+                raise ValueError("SECRET_KEY must be set to a real value when APP_ENV=production")
+            if not self.cookie_secure:
+                raise ValueError("COOKIE_SECURE must be true when APP_ENV=production")
+        return self
 
 
 settings = Settings()

@@ -1,0 +1,63 @@
+# FulfillIQ production stack on the VPS. Run from this folder: docker compose up -d --build
+# Traefik (already on this VPS, from the n8n stack) handles HTTPS and routes the hostname to the app.
+name: fulfilliq
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fulfilliq
+      POSTGRES_USER: fulfilliq
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: UTC
+    # Stored times are compared in UTC. A non-UTC database clock would shift them by hours.
+    command: ["postgres", "-c", "timezone=UTC"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fulfilliq -d fulfilliq"]
+      interval: 10s
+      retries: 5
+
+  loyalty:
+    build: ../backend
+    restart: unless-stopped
+    command: ["uvicorn", "loyalty_service.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    networks: [internal]
+
+  app:
+    build: ../backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      APP_ENV: production
+      COOKIE_SECURE: "true"
+      DATABASE_URL: postgresql+psycopg://fulfilliq:${POSTGRES_PASSWORD}@postgres:5432/fulfilliq
+      LOYALTY_SERVICE_URL: http://loyalty:8001
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      retries: 3
+    networks: [internal, proxy]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=n8n_default"
+      - "traefik.http.routers.fulfilliq.rule=Host(`${FULFILLIQ_HOST}`)"
+      - "traefik.http.routers.fulfilliq.entrypoints=websecure"
+      - "traefik.http.routers.fulfilliq.tls.certresolver=mytlschallenge"
+      - "traefik.http.services.fulfilliq.loadbalancer.server.port=8000"
+
+volumes:
+  pgdata:
+
+networks:
+  internal:
+  proxy:
+    # The network Traefik already uses on this VPS. Confirm the name with: docker network ls
+    external: true
+    name: n8n_default

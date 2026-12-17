@@ -24,6 +24,7 @@ from decimal import Decimal
 import stripe
 
 from app.core.config import settings
+from app.core.config import settings
 from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.models import (
@@ -74,8 +75,8 @@ def seed() -> None:
     db = SessionLocal()
     try:
         # --- Users -----------------------------------------------------
-        admin = User(email="admin@fulfilliq.com", role="ADMIN", auth_ref=hash_password("demo-password-123"))
-        agent = User(email="agent@fulfilliq.com", role="CS_AGENT", auth_ref=hash_password("demo-password-123"))
+        admin = User(email="admin@fulfilliq.com", role="ADMIN", auth_ref=hash_password(settings.staff_seed_password))
+        agent = User(email="agent@fulfilliq.com", role="CS_AGENT", auth_ref=hash_password(settings.staff_seed_password))
         trust_safety = User(
             email="trustsafety@fulfilliq.com", role="TRUST_SAFETY", auth_ref="seed-not-a-real-hash"
         )
