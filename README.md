@@ -34,13 +34,19 @@ Customer-facing AI replies pass through a reply guard before they're shown. A re
 
 ## What's not built yet
 
-- Deployment to a hosted server with Postgres and HTTPS. This is planned as a separate phase.
+- Stripe key isolation. The threat model asks that only the Remediation Executor can reach the Stripe key. The app is still one process, so this is a known gap until the executor runs in its own container.
 - A Trust and Safety login role. For now the dashboard is admin-only.
 - Endpoints for tuning the auto-approval limits without a code change.
 - Login rate limiting.
 - Retry for refunds that fail at Stripe.
 - Claims with no catalog price can't yet be closed through the agent queue.
 - Real baselines. There's no access to real call-center wait times, so any comparison against them would be labeled as an assumption.
+
+## Live site
+
+https://fulfilliq.atarbabed.cloud
+
+The customer chat is at `/chat`. The Trust and Safety dashboard is at `/dashboard` and is admin-only. The app runs in Docker on a VPS, behind Traefik, which handles HTTPS. Postgres runs inside Docker and isn't exposed to the internet. A nightly backup keeps 7 days, and a restore from it has been tested. The deployment files are in `infra/`.
 
 ## Tech
 

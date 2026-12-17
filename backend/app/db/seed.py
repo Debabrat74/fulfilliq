@@ -284,7 +284,7 @@ def seed() -> None:
             "sam.lee@example.com, password demo-password-123"
         )
         print(
-            "Demo agent login (development only): agent@fulfilliq.com, password demo-password-123"
+            "Staff logins (admin and agent) use STAFF_SEED_PASSWORD from the environment. Admin: admin@fulfilliq.com"
         )
     finally:
         db.close()
